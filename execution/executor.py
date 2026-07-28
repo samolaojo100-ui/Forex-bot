@@ -4,6 +4,7 @@ Trade Executor for TrendGuard AI.
 Controls the complete trade execution workflow.
 """
 
+from execution.trade_history import TradeHistory
 from execution.validator import TradeValidator
 from execution.simulator import TradeSimulator
 from execution.execution_manager import ExecutionManager
@@ -17,6 +18,7 @@ class TradeExecutor:
         self.validator = TradeValidator()
         self.simulator = TradeSimulator()
         self.manager = None
+        self.history = TradeHistory()
 
 
     def process_trade(self, trade: Trade, profile, account):
@@ -48,7 +50,11 @@ class TradeExecutor:
         executed_trade = self.simulator.open_trade(trade)
 
 
-        # Step 4: Record successful trade
+        # Step 4: Save trade history
+        self.history.add_trade(executed_trade)
+
+
+        # Step 5: Record successful trade
         self.manager.record_trade()
 
 
