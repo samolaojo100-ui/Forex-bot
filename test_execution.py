@@ -15,9 +15,20 @@ trade = Trade(
     mode="AUTO"
 )
 
+from execution.trading_profile import TradingProfile
+
+
+profile = TradingProfile(
+    user_id="samuel",
+    mode="AUTO",
+    max_trades_per_day=3,
+    risk_percent=1
+)
+
+
 executor = TradeExecutor()
 
-result = executor.process_trade(trade)
+result = executor.process_trade(trade, profile)
 
 print(result)
 print("Status:", result.status)
