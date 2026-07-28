@@ -1,35 +1,64 @@
 """
 Execution Manager for TrendGuard AI.
 
-Controls trade permissions using user profile settings.
+Controls trade permissions using user profile settings
+and risk management rules.
 """
+
+from execution.risk_manager import RiskManager
 
 
 class ExecutionManager:
 
-    def __init__(self, profile):
+    def __init__(self, profile, balance=100):
 
         self.profile = profile
         self.trades_today = 0
 
+        # Create risk manager from user settings
+        self.risk_manager = RiskManager(
+            balance=balance,
+            risk_percent=profile.risk_percent,
+            max_drawdown_percent=profile.max_drawdown_percent
+        )
+
 
     def can_execute(self, trade):
 
-        # Check user profile first
+        # Step 1: Check user profile
         approved, message = self.profile.can_trade()
 
         if not approved:
             return False, message
 
 
-        # Check daily trade limit
+        # Step 2: Check daily trade limit
         if self.trades_today >= self.profile.max_trades_per_day:
             return False, "Daily trade limit reached."
 
 
-        # Check confidence
+        # Step 3: Check signal confidence
         if trade.confidence < 70:
             return False, "Confidence below minimum."
+
+
+        # Step 4: Check account protection
+        allowed, message = self.risk_manager.can_continue_trading(
+            self.risk_manager.balance
+        )
+
+        if not allowed:
+            return False, message
+
+
+        # Step 5: Calculate safe lot size
+        if hasattr(trade, "sl_pips"):
+
+            lot = self.risk_manager.calculate_lot_size(
+                stop_loss_pips=trade.sl_pips
+            )
+
+            trade.lot_size = lot
 
 
         return True, "Approved"
