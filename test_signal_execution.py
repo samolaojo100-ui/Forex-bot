@@ -1,14 +1,9 @@
 from execution.signal_converter import SignalConverter
 from execution.executor import TradeExecutor
+from execution.trading_profile import TradingProfile
 
 
 class FakeSignal:
-    """
-    Temporary signal for testing.
-    Later this will be replaced
-    by your real Signal class.
-    """
-
     pair = "GBPUSD"
     direction = "BUY"
 
@@ -21,15 +16,27 @@ class FakeSignal:
     lot_size = 0.01
 
 
+# Create user trading profile
+profile = TradingProfile(
+    user_id="samuel",
+    mode="AUTO",
+    max_trades_per_day=3,
+    risk_percent=1
+)
+
+
+# Create fake signal
 signal = FakeSignal()
 
 
+# Convert signal into trade
 converter = SignalConverter()
 trade = converter.convert(signal)
 
 
+# Execute trade using profile
 executor = TradeExecutor()
-result = executor.process_trade(trade)
+result = executor.process_trade(trade, profile)
 
 
 print(result)

@@ -1,33 +1,33 @@
 """
 Execution Manager for TrendGuard AI.
 
-Controls whether trades are allowed
-before sending them to the executor.
+Controls trade permissions using user profile settings.
 """
 
 
 class ExecutionManager:
 
-    def __init__(
-        self,
-        mode="SIGNAL",
-        max_trades_per_day=5,
-        risk_percent=1
-    ):
+    def __init__(self, profile):
 
-        self.mode = mode
-        self.max_trades_per_day = max_trades_per_day
-        self.risk_percent = risk_percent
-
+        self.profile = profile
         self.trades_today = 0
 
 
     def can_execute(self, trade):
 
-        if self.trades_today >= self.max_trades_per_day:
+        # Check user profile first
+        approved, message = self.profile.can_trade()
+
+        if not approved:
+            return False, message
+
+
+        # Check daily trade limit
+        if self.trades_today >= self.profile.max_trades_per_day:
             return False, "Daily trade limit reached."
 
 
+        # Check confidence
         if trade.confidence < 70:
             return False, "Confidence below minimum."
 

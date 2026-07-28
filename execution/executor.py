@@ -16,10 +16,14 @@ class TradeExecutor:
 
         self.validator = TradeValidator()
         self.simulator = TradeSimulator()
-        self.manager = ExecutionManager()
+        self.manager = None
 
 
-    def process_trade(self, trade: Trade):
+    def process_trade(self, trade: Trade, profile):
+
+        # Create execution manager using user's trading profile
+        self.manager = ExecutionManager(profile)
+
 
         # Step 1: Execution Manager check
         allowed, reason = self.manager.can_execute(trade)
@@ -37,11 +41,11 @@ class TradeExecutor:
             return trade
 
 
-        # Step 3: Execute
+        # Step 3: Execute trade
         executed_trade = self.simulator.open_trade(trade)
 
 
-        # Step 4: Record trade
+        # Step 4: Record successful trade
         self.manager.record_trade()
 
 
