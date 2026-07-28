@@ -1,5 +1,7 @@
 from execution.trade_models import Trade
 from execution.executor import TradeExecutor
+from execution.trading_profile import TradingProfile
+from execution.account_manager import AccountManager
 
 
 trade = Trade(
@@ -15,9 +17,8 @@ trade = Trade(
     mode="AUTO"
 )
 
-from execution.trading_profile import TradingProfile
 
-
+# Create trading profile
 profile = TradingProfile(
     user_id="samuel",
     mode="AUTO",
@@ -26,9 +27,22 @@ profile = TradingProfile(
 )
 
 
+# Create account
+account = AccountManager(
+    user_id="samuel",
+    starting_balance=100
+)
+
+
+# Execute trade
 executor = TradeExecutor()
 
-result = executor.process_trade(trade, profile)
+result = executor.process_trade(
+    trade,
+    profile,
+    account
+)
+
 
 print(result)
 print("Status:", result.status)

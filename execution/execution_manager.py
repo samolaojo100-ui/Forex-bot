@@ -10,14 +10,15 @@ from execution.risk_manager import RiskManager
 
 class ExecutionManager:
 
-    def __init__(self, profile, balance=100):
+    def __init__(self, profile, account):
 
         self.profile = profile
+        self.account = account
         self.trades_today = 0
 
-        # Create risk manager from user settings
+        # Create risk manager using account data
         self.risk_manager = RiskManager(
-            balance=balance,
+            account=account,
             risk_percent=profile.risk_percent,
             max_drawdown_percent=profile.max_drawdown_percent
         )
@@ -32,26 +33,31 @@ class ExecutionManager:
             return False, message
 
 
-        # Step 2: Check daily trade limit
+        # Step 2: Check account status
+        approved, message = self.account.can_trade()
+
+        if not approved:
+            return False, message
+
+
+        # Step 3: Check daily trade limit
         if self.trades_today >= self.profile.max_trades_per_day:
             return False, "Daily trade limit reached."
 
 
-        # Step 3: Check signal confidence
+        # Step 4: Check signal confidence
         if trade.confidence < 70:
             return False, "Confidence below minimum."
 
 
-        # Step 4: Check account protection
-        allowed, message = self.risk_manager.can_continue_trading(
-            self.risk_manager.balance
-        )
+        # Step 5: Check account risk protection
+        allowed, message = self.risk_manager.can_continue_trading()
 
         if not allowed:
             return False, message
 
 
-        # Step 5: Calculate safe lot size
+        # Step 6: Calculate safe lot size
         if hasattr(trade, "sl_pips"):
 
             lot = self.risk_manager.calculate_lot_size(

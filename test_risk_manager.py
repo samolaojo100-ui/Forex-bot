@@ -1,8 +1,17 @@
 from execution.risk_manager import RiskManager
+from execution.account_manager import AccountManager
 
 
+# Create account
+account = AccountManager(
+    user_id="samuel",
+    starting_balance=100
+)
+
+
+# Create risk manager
 risk = RiskManager(
-    balance=100,
+    account=account,
     risk_percent=1
 )
 
@@ -22,5 +31,5 @@ print(
 
 
 print(
-    risk.can_continue_trading(80)
+    risk.can_continue_trading()
 )

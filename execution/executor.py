@@ -19,10 +19,13 @@ class TradeExecutor:
         self.manager = None
 
 
-    def process_trade(self, trade: Trade, profile):
+    def process_trade(self, trade: Trade, profile, account):
 
-        # Create execution manager using user's trading profile
-        self.manager = ExecutionManager(profile)
+        # Create execution manager using user profile and account
+        self.manager = ExecutionManager(
+            profile,
+            account
+        )
 
 
         # Step 1: Execution Manager check
