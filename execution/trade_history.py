@@ -4,7 +4,6 @@ Trade History System for TrendGuard AI.
 Stores executed trade records.
 """
 
-
 from datetime import datetime
 
 
@@ -32,6 +31,11 @@ class TradeHistory:
         self.trades.append(record)
 
         return record
+
+
+    def save_trade(self, trade):
+
+        return self.add_trade(trade)
 
 
     def get_all_trades(self):
