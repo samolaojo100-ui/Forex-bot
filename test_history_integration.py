@@ -1,23 +1,47 @@
-from execution.trade_history import TradeHistory
+from execution.trade_models import Trade
+from execution.executor import TradeExecutor
+from execution.trading_profile import TradingProfile
+from execution.account_manager import AccountManager
 
 
-history = TradeHistory()
+trade = Trade(
+    symbol="GBPUSD",
+    direction="BUY",
+    entry=1.2700,
+    stop_loss=1.2680,
+    take_profit=1.2740,
+    lot_size=0.01,
+    risk_percent=1,
+    confidence=90,
+    reason="EMA + RSI confirmation",
+    mode="AUTO"
+)
 
 
-trade = {
-    "ticket": "SIM-99999",
-    "symbol": "EURUSD",
-    "direction": "BUY",
-    "entry": 1.0800,
-    "stop_loss": 1.0780,
-    "take_profit": 1.0840,
-    "lot_size": 0.01,
-    "status": "EXECUTED",
-    "time": "2026-07-27"
-}
+profile = TradingProfile(
+    user_id="samuel",
+    mode="AUTO",
+    max_trades_per_day=3,
+    risk_percent=1
+)
 
 
-history.save_trade(trade)
+account = AccountManager(
+    user_id="samuel",
+    starting_balance=100
+)
 
 
-print("Trade saved successfully")
+executor = TradeExecutor()
+
+
+result = executor.process_trade(
+    trade,
+    profile,
+    account
+)
+
+
+print(result)
+print("Status:", result.status)
+print("Ticket:", result.ticket)

@@ -58,7 +58,7 @@ async def _fetch_one(session: aiohttp.ClientSession, symbol: str, interval: str)
                 df[col] = pd.to_numeric(df[col])
             if "volume" in df.columns:
                 df["volume"] = pd.to_numeric(df["volume"], errors="coerce").fillna(0)
-            else:
+            else: 
                 df["volume"] = 0
             df = df.sort_values("datetime").reset_index(drop=True)
             return symbol, interval, df
