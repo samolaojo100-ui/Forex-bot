@@ -1,61 +1,28 @@
 """
 Trade History System for TrendGuard AI.
 
-Stores executed trade records using SQLite database.
+Stores executed trade records
+and persists them into SQLite.
 """
 
 from datetime import datetime
-import sqlite3
 
+from execution.trade_database import TradeDatabase
 
-DATABASE_NAME = "trades.db"
 
 
 class TradeHistory:
 
+
     def __init__(self):
 
-        self.create_table()
+        self.trades = []
 
+        self.database = TradeDatabase()
 
-    def get_connection(self):
+        # Load existing trades from database
+        self.trades = self.database.get_all_trades()
 
-        return sqlite3.connect(DATABASE_NAME)
-
-
-    def create_table(self):
-
-        connection = self.get_connection()
-        cursor = connection.cursor()
-
-        cursor.execute("""
-        CREATE TABLE IF NOT EXISTS trades (
-
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-
-            ticket TEXT,
-
-            symbol TEXT,
-
-            direction TEXT,
-
-            entry REAL,
-
-            stop_loss REAL,
-
-            take_profit REAL,
-
-            lot_size REAL,
-
-            status TEXT,
-
-            time TEXT
-
-        )
-        """)
-
-        connection.commit()
-        connection.close()
 
 
     def add_trade(self, trade):
@@ -75,43 +42,10 @@ class TradeHistory:
         }
 
 
-        connection = self.get_connection()
-        cursor = connection.cursor()
+        self.trades.append(record)
 
-
-        cursor.execute("""
-        INSERT INTO trades
-        (
-            ticket,
-            symbol,
-            direction,
-            entry,
-            stop_loss,
-            take_profit,
-            lot_size,
-            status,
-            time
-        )
-
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-
-        """,
-
-        (
-            record["ticket"],
-            record["symbol"],
-            record["direction"],
-            record["entry"],
-            record["stop_loss"],
-            record["take_profit"],
-            record["lot_size"],
-            record["status"],
-            record["time"]
-        ))
-
-
-        connection.commit()
-        connection.close()
+        # Save permanently
+        self.database.save_trade(record)
 
 
         return record
@@ -126,73 +60,10 @@ class TradeHistory:
 
     def get_all_trades(self):
 
-        connection = self.get_connection()
-        cursor = connection.cursor()
-
-
-        cursor.execute("""
-        SELECT
-            ticket,
-            symbol,
-            direction,
-            entry,
-            stop_loss,
-            take_profit,
-            lot_size,
-            status,
-            time
-
-        FROM trades
-
-        ORDER BY id DESC
-
-        """)
-
-
-        rows = cursor.fetchall()
-
-        connection.close()
-
-
-        trades = []
-
-
-        for row in rows:
-
-            trades.append({
-
-                "ticket": row[0],
-                "symbol": row[1],
-                "direction": row[2],
-                "entry": row[3],
-                "stop_loss": row[4],
-                "take_profit": row[5],
-                "lot_size": row[6],
-                "status": row[7],
-                "time": row[8]
-
-            })
-
-
-        return trades
+        return self.trades
 
 
 
     def get_trade_count(self):
 
-        connection = self.get_connection()
-        cursor = connection.cursor()
-
-
-        cursor.execute("""
-        SELECT COUNT(*) FROM trades
-        """)
-
-
-        count = cursor.fetchone()[0]
-
-
-        connection.close()
-
-
-        return count
+        return len(self.trades)
