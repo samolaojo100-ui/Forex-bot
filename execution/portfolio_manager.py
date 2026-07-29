@@ -23,6 +23,7 @@ class PortfolioManager:
         return trade
 
 
+
     def remove_trade(self, ticket):
         """
         Remove trade from open trades.
@@ -39,6 +40,7 @@ class PortfolioManager:
         return None
 
 
+
     def close_trade(self, ticket):
         """
         Move trade from open list to closed list.
@@ -48,11 +50,14 @@ class PortfolioManager:
 
         if trade:
 
+            trade.status = "CLOSED"
+
             self.closed_trades.append(trade)
 
             return trade
 
         return None
+
 
 
     def get_open_trades(self):
@@ -63,12 +68,14 @@ class PortfolioManager:
         return self.open_trades
 
 
+
     def get_closed_trades(self):
         """
         Return closed trades.
         """
 
         return self.closed_trades
+
 
 
     def get_open_trade_count(self):
@@ -79,12 +86,14 @@ class PortfolioManager:
         return len(self.open_trades)
 
 
+
     def get_closed_trade_count(self):
         """
         Count closed trades.
         """
 
         return len(self.closed_trades)
+
 
 
     def trade_exists(self, ticket):
@@ -99,3 +108,15 @@ class PortfolioManager:
                 return True
 
         return False
+
+
+
+    def get_all_trades(self):
+        """
+        Return all trades.
+        """
+
+        return (
+            self.open_trades +
+            self.closed_trades
+        )
