@@ -17,67 +17,75 @@ class TradeExecutor:
     def __init__(self):
 
         self.validator = TradeValidator()
-
         self.simulator = TradeSimulator()
-
         self.manager = None
 
         # Track active trades
         self.portfolio = PortfolioManager()
 
-        # Store trade records
+        # Store trade history
         self.history = TradeHistory()
 
-
     def process_trade(self, trade: Trade, profile, account):
+        """
+        Validate and execute a trade.
+        """
 
         # Create execution manager
-        self.manager = ExecutionManager(
-            profile,
-            account
-        )
+        self.manager = ExecutionManager(profile, account)
 
-
-        # Step 1: Permission + risk check
+        # Step 1: Risk check
         allowed, reason = self.manager.can_execute(trade)
 
         if not allowed:
             trade.reject(reason)
             return trade
 
-
-
-        # Step 2: Validate trade
+        # Step 2: Validation
         approved, reason = self.validator.validate(trade)
 
         if not approved:
             trade.reject(reason)
             return trade
 
-
-
         # Step 3: Execute trade
         executed_trade = self.simulator.open_trade(trade)
 
+        # Step 4: Add to portfolio
+        self.portfolio.add_trade(executed_trade)
 
+        # Step 5: Save to history
+        self.history.add_trade(executed_trade)
 
-        # Step 4: Add to open portfolio
-        self.portfolio.add_trade(
-            executed_trade
-        )
-
-
-
-        # Step 5: Save history
-        self.history.add_trade(
-            executed_trade
-        )
-
-
-
-        # Step 6: Update daily counter
+        # Step 6: Update execution statistics
         self.manager.record_trade()
 
-
-
         return executed_trade
+
+    def close_trade(self, trade: Trade, exit_price: float, account):
+        """
+        Close an existing trade.
+        """
+
+        # Simulate closing the trade
+        closed_trade = self.simulator.close_trade(
+            trade,
+            exit_price
+        )
+
+        # Update account balance
+        account.update_balance(
+            account.balance + closed_trade.profit
+        )
+
+        # Remove from portfolio
+        self.portfolio.close_trade(
+            closed_trade.ticket
+        )
+
+        # Save closed trade
+        self.history.add_trade(
+            closed_trade
+        )
+
+        return closed_trade

@@ -1,15 +1,13 @@
 """
-Trade models for TrendGuard AI.
+Trade Models for TrendGuard AI.
 """
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import datetime
-from typing import Optional
 
 
 @dataclass
 class Trade:
-
     symbol: str
     direction: str
 
@@ -19,41 +17,49 @@ class Trade:
 
     lot_size: float
     risk_percent: float
-
     confidence: float
 
     status: str = "PENDING"
     reason: str = ""
 
-    opened_at: datetime = field(default_factory=datetime.utcnow)
-    closed_at: Optional[datetime] = None
+    opened_at: datetime | None = None
+    closed_at: datetime | None = None
+
+    entry_price: float | None = None
+    exit_price: float | None = None
 
     profit: float = 0.0
-    ticket: Optional[str] = None
+    ticket: str | None = None
 
-    mode: str = "SIGNAL"
+    mode: str = "AUTO"
 
-    def approve(self):
-        self.status = "APPROVED"
-
-    def execute(self):
+    def execute(self, ticket: str):
+        """
+        Mark trade as executed.
+        """
+        self.ticket = ticket
         self.status = "EXECUTED"
+        self.entry_price = self.entry
+        self.opened_at = datetime.utcnow()
 
-    def reject(self, reason):
+    def close(self, exit_price: float, profit: float):
+        """
+        Close the trade.
+        """
+        self.exit_price = exit_price
+        self.profit = profit
+        self.closed_at = datetime.utcnow()
+        self.status = "CLOSED"
+
+    def reject(self, reason: str):
+        """
+        Reject the trade.
+        """
         self.status = "REJECTED"
         self.reason = reason
 
-    def close(self, profit):
-        self.status = "CLOSED"
-        self.profit = profit
-        self.closed_at = datetime.utcnow()
+    def is_open(self):
+        return self.status == "EXECUTED"
 
-    def __str__(self):
-        return (
-            f"{self.direction} {self.symbol} | "
-            f"Entry: {self.entry} | "
-            f"SL: {self.stop_loss} | "
-            f"TP: {self.take_profit} | "
-            f"Lot: {self.lot_size} | "
-            f"Status: {self.status}"
-        )
+    def is_closed(self):
+        return self.status == "CLOSED"

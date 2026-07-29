@@ -1,8 +1,7 @@
 """
 Trade Simulator for TrendGuard AI.
 
-This module simulates trade execution
-before connecting to MT5.
+Simulates trade execution before connecting to MetaTrader 5.
 """
 
 import uuid
@@ -19,19 +18,29 @@ class TradeSimulator:
         Simulate opening a trade.
         """
 
-        trade.ticket = f"SIM-{uuid.uuid4().hex[:8]}"
-        trade.status = "EXECUTED"
-        trade.opened_at = datetime.utcnow()
+        ticket = f"SIM-{uuid.uuid4().hex[:8]}"
+
+        trade.execute(ticket)
 
         return trade
 
-    def close_trade(self, trade, profit):
+    def close_trade(self, trade, exit_price):
         """
-        Simulate closing a trade.
+        Simulate closing a trade and calculate profit.
         """
 
-        trade.status = "CLOSED"
-        trade.profit = profit
-        trade.closed_at = datetime.utcnow()
+        trade.exit_price = exit_price
+
+        # Calculate price movement
+        if trade.direction.upper() == "BUY":
+            points = exit_price - trade.entry_price
+        else:
+            points = trade.entry_price - exit_price
+
+        # Simple profit calculation
+        # (Later we'll replace this with MT5's actual contract-size calculation.)
+        profit = points * 100000 * trade.lot_size
+
+        trade.close(exit_price, profit)
 
         return trade
