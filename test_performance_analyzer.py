@@ -29,12 +29,15 @@ def main():
     ]
 
 
-    analyzer = PerformanceAnalyzer(trades)
+    analyzer = PerformanceAnalyzer(
+        trades
+    )
 
 
     result = analyzer.summary()
 
 
+    print("Performance Report:")
     print(result)
 
 
