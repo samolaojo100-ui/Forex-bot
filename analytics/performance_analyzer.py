@@ -1,76 +1,139 @@
 """
-Performance Analyzer for TrendGuard AI
+Performance Analyzer for TrendGuard AI.
+
+Calculates trading performance statistics.
 """
 
 
 class PerformanceAnalyzer:
 
-    def __init__(self, trades=None):
 
-        if trades is None:
-            self.trades = []
-        else:
-            self.trades = trades
+    def __init__(self, trades):
+
+        self.trades = trades
 
 
-    def add_trade(self, trade):
 
-        self.trades.append(trade)
+    def total_trades(self):
+
+        return len(self.trades)
 
 
-    def summary(self):
 
-        total_trades = len(self.trades)
+    def winning_trades(self):
 
-        closed_trades = [
-            trade
-            for trade in self.trades
-            if trade.get("status") == "CLOSED"
+        return [
+            trade for trade in self.trades
+            if trade.profit > 0
         ]
 
 
-        winning_trades = [
-            trade
-            for trade in closed_trades
-            if trade.get("profit", 0) > 0
+
+    def losing_trades(self):
+
+        return [
+            trade for trade in self.trades
+            if trade.profit < 0
         ]
 
 
-        losing_trades = [
-            trade
-            for trade in closed_trades
-            if trade.get("profit", 0) < 0
-        ]
+
+    def win_rate(self):
+
+        total = self.total_trades()
+
+        if total == 0:
+            return 0
 
 
-        total_profit = sum(
-            trade.get("profit", 0)
-            for trade in closed_trades
+        wins = len(
+            self.winning_trades()
         )
 
 
-        win_rate = 0
+        return round(
+            (wins / total) * 100,
+            2
+        )
 
-        if len(closed_trades) > 0:
-            win_rate = (
-                len(winning_trades)
-                /
-                len(closed_trades)
-            ) * 100
 
+
+    def total_profit(self):
+
+        return round(
+            sum(
+                trade.profit
+                for trade in self.trades
+            ),
+            5
+        )
+
+
+
+    def average_profit(self):
+
+        total = self.total_trades()
+
+        if total == 0:
+            return 0
+
+
+        return round(
+            self.total_profit() / total,
+            5
+        )
+
+
+
+    def profit_factor(self):
+
+        profit = sum(
+            trade.profit
+            for trade in self.winning_trades()
+        )
+
+
+        loss = abs(
+            sum(
+                trade.profit
+                for trade in self.losing_trades()
+            )
+        )
+
+
+        if loss == 0:
+            return profit
+
+
+        return round(
+            profit / loss,
+            2
+        )
+
+
+
+    def report(self):
 
         return {
-            "total_trades": total_trades,
-            "executed_trades": len(
-                [
-                    trade
-                    for trade in self.trades
-                    if trade.get("status") == "EXECUTED"
-                ]
-            ),
-            "closed_trades": len(closed_trades),
-            "winning_trades": len(winning_trades),
-            "losing_trades": len(losing_trades),
-            "total_profit": total_profit,
-            "win_rate": win_rate
+
+            "total_trades":
+                self.total_trades(),
+
+            "winning_trades":
+                len(self.winning_trades()),
+
+            "losing_trades":
+                len(self.losing_trades()),
+
+            "win_rate":
+                self.win_rate(),
+
+            "total_profit":
+                self.total_profit(),
+
+            "average_profit":
+                self.average_profit(),
+
+            "profit_factor":
+                self.profit_factor()
         }

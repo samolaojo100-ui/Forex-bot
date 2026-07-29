@@ -1,32 +1,53 @@
-"""
-Test Performance Analyzer
-"""
-
 from analytics.performance_analyzer import PerformanceAnalyzer
+from execution.trade_models import Trade
+
 
 
 def main():
 
-    print("\n=== PERFORMANCE ANALYZER TEST ===\n")
+
+    trades = []
 
 
-    trades = [
+    trade1 = Trade(
+        symbol="GBPUSD",
+        direction="BUY",
+        entry=1.27,
+        stop_loss=1.268,
+        take_profit=1.274,
+        lot_size=0.01,
+        risk_percent=1,
+        confidence=90,
+        status="CLOSED",
+        reason="TP",
+        ticket="SIM-001",
+        mode="AUTO"
+    )
 
-        {
-            "ticket": "SIM-001",
-            "symbol": "GBPUSD",
-            "status": "CLOSED",
-            "profit": 10
-        },
+    trade1.profit = 5
 
-        {
-            "ticket": "SIM-002",
-            "symbol": "GBPUSD",
-            "status": "CLOSED",
-            "profit": -5
-        }
 
-    ]
+    trade2 = Trade(
+        symbol="GBPUSD",
+        direction="BUY",
+        entry=1.27,
+        stop_loss=1.268,
+        take_profit=1.274,
+        lot_size=0.01,
+        risk_percent=1,
+        confidence=80,
+        status="CLOSED",
+        reason="SL",
+        ticket="SIM-002",
+        mode="AUTO"
+    )
+
+    trade2.profit = -2
+
+
+    trades.append(trade1)
+    trades.append(trade2)
+
 
 
     analyzer = PerformanceAnalyzer(
@@ -34,15 +55,19 @@ def main():
     )
 
 
-    result = analyzer.summary()
+    print("\n=== PERFORMANCE TEST ===")
+
+    print(
+        analyzer.report()
+    )
 
 
-    print("Performance Report:")
-    print(result)
+    print(
+        "\n=== PERFORMANCE TEST COMPLETE ==="
+    )
 
-
-    print("\n=== PERFORMANCE TEST COMPLETE ===")
 
 
 if __name__ == "__main__":
+
     main()
