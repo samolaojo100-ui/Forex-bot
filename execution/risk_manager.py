@@ -7,20 +7,21 @@ Handles risk calculation and trading protection.
 
 class RiskManager:
 
+
     def __init__(
         self,
         account,
-        risk_percent=1
+        risk_percent=1,
+        max_drawdown_percent=10
     ):
 
         self.account = account
         self.risk_percent = risk_percent
+        self.max_drawdown_percent = max_drawdown_percent
+
 
 
     def calculate_risk_amount(self):
-        """
-        Calculate money risk per trade.
-        """
 
         balance = self.account.balance
 
@@ -33,18 +34,14 @@ class RiskManager:
         return risk_amount
 
 
+
     def calculate_lot_size(
         self,
         stop_loss_pips
     ):
-        """
-        Calculate lot size based on stop loss.
-
-        Simple forex calculation:
-        risk amount divided by pip risk.
-        """
 
         if stop_loss_pips <= 0:
+
             return 0
 
 
@@ -57,8 +54,8 @@ class RiskManager:
         )
 
 
-        # minimum lot
         if lot_size < 0.01:
+
             lot_size = 0.01
 
 
@@ -68,10 +65,8 @@ class RiskManager:
         )
 
 
+
     def can_continue_trading(self):
-        """
-        Check if trading is allowed.
-        """
 
         if self.account.balance <= 0:
 
