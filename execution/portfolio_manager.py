@@ -1,7 +1,7 @@
 """
 Portfolio Manager for TrendGuard AI.
 
-Tracks all currently open trades.
+Tracks active and closed trades.
 """
 
 
@@ -9,21 +9,23 @@ class PortfolioManager:
 
     def __init__(self):
 
-        # List of active trades
         self.open_trades = []
+        self.closed_trades = []
+
 
     def add_trade(self, trade):
         """
-        Add a newly executed trade to the portfolio.
+        Add executed trade to portfolio.
         """
 
         self.open_trades.append(trade)
 
         return trade
 
-    def close_trade(self, ticket):
+
+    def remove_trade(self, ticket):
         """
-        Close a trade using its ticket number.
+        Remove trade from open trades.
         """
 
         for trade in self.open_trades:
@@ -36,28 +38,64 @@ class PortfolioManager:
 
         return None
 
+
+    def close_trade(self, ticket):
+        """
+        Move trade from open list to closed list.
+        """
+
+        trade = self.remove_trade(ticket)
+
+        if trade:
+
+            self.closed_trades.append(trade)
+
+            return trade
+
+        return None
+
+
     def get_open_trades(self):
         """
-        Return all currently open trades.
+        Return active trades.
         """
 
         return self.open_trades
 
+
+    def get_closed_trades(self):
+        """
+        Return closed trades.
+        """
+
+        return self.closed_trades
+
+
     def get_open_trade_count(self):
         """
-        Return the number of active trades.
+        Count active trades.
         """
 
         return len(self.open_trades)
 
+
+    def get_closed_trade_count(self):
+        """
+        Count closed trades.
+        """
+
+        return len(self.closed_trades)
+
+
     def trade_exists(self, ticket):
         """
-        Check whether a trade exists in the portfolio.
+        Check if ticket exists in open trades.
         """
 
         for trade in self.open_trades:
 
             if trade.ticket == ticket:
+
                 return True
 
         return False
