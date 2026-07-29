@@ -1,7 +1,7 @@
 """
 Risk Manager for TrendGuard AI.
 
-Handles position sizing and account protection.
+Handles risk calculation and trading protection.
 """
 
 
@@ -10,62 +10,72 @@ class RiskManager:
     def __init__(
         self,
         account,
-        risk_percent=1,
-        max_drawdown_percent=50
+        risk_percent=1
     ):
 
         self.account = account
         self.risk_percent = risk_percent
-        self.max_drawdown_percent = max_drawdown_percent
 
 
     def calculate_risk_amount(self):
-
         """
-        Maximum money allowed to lose per trade.
+        Calculate money risk per trade.
         """
 
-        return self.account.balance * (
-            self.risk_percent / 100
+        balance = self.account.balance
+
+        risk_amount = (
+            balance *
+            self.risk_percent /
+            100
         )
+
+        return risk_amount
 
 
     def calculate_lot_size(
         self,
-        stop_loss_pips,
-        pip_value=10
+        stop_loss_pips
     ):
+        """
+        Calculate lot size based on stop loss.
 
-        risk_amount = self.calculate_risk_amount()
+        Simple forex calculation:
+        risk amount divided by pip risk.
+        """
 
         if stop_loss_pips <= 0:
             return 0
 
 
-        lot_size = risk_amount / (
-            stop_loss_pips * pip_value
+        risk_amount = self.calculate_risk_amount()
+
+
+        lot_size = (
+            risk_amount /
+            (stop_loss_pips * 10)
         )
 
-        return round(lot_size, 2)
+
+        # minimum lot
+        if lot_size < 0.01:
+            lot_size = 0.01
+
+
+        return round(
+            lot_size,
+            2
+        )
 
 
     def can_continue_trading(self):
+        """
+        Check if trading is allowed.
+        """
 
-        loss_percent = (
-            (
-                self.account.starting_balance
-                - self.account.balance
-            )
-            /
-            self.account.starting_balance
-        ) * 100
+        if self.account.balance <= 0:
 
-
-        if loss_percent >= self.max_drawdown_percent:
-
-            self.account.stop_trading()
-
-            return False, "Maximum drawdown reached."
+            return False, "Account balance exhausted."
 
 
         return True, "Trading allowed."
