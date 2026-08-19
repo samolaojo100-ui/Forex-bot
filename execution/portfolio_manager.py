@@ -2,121 +2,274 @@
 Portfolio Manager for TrendGuard AI.
 
 Tracks active and closed trades.
+
+This module is responsible only for portfolio state.
+It does not calculate risk and does not communicate with MT5.
 """
+
+from __future__ import annotations
+
+from typing import Optional
 
 
 class PortfolioManager:
+    """
+    Tracks currently open and historically closed trades.
+    """
 
     def __init__(self):
 
-        self.open_trades = []
-        self.closed_trades = []
+        self.open_trades: list = []
 
+        self.closed_trades: list = []
+
+    # ========================================================
+    # ADD TRADE
+    # ========================================================
 
     def add_trade(self, trade):
         """
-        Add executed trade to portfolio.
+        Add a trade to the active portfolio.
+
+        Returns the same trade object.
         """
 
-        self.open_trades.append(trade)
+        if trade is None:
+            return None
 
-        return trade
+        # Avoid duplicate active trades.
+        ticket = getattr(
+            trade,
+            "ticket",
+            None,
+        )
 
+        if ticket is not None:
 
-
-    def remove_trade(self, ticket):
-        """
-        Remove trade from open trades.
-        """
-
-        for trade in self.open_trades:
-
-            if trade.ticket == ticket:
-
-                self.open_trades.remove(trade)
+            if self.trade_exists(ticket):
 
                 return trade
 
+        self.open_trades.append(
+            trade
+        )
+
+        return trade
+
+    # ========================================================
+    # REMOVE TRADE
+    # ========================================================
+
+    def remove_trade(
+        self,
+        ticket,
+    ):
+        """
+        Remove an active trade by ticket.
+
+        Returns the removed trade or None.
+        """
+
+        if ticket is None:
+            return None
+
+        for index, trade in enumerate(
+            list(self.open_trades)
+        ):
+
+            if getattr(
+                trade,
+                "ticket",
+                None,
+            ) == ticket:
+
+                return self.open_trades.pop(
+                    index
+                )
+
         return None
 
+    # ========================================================
+    # CLOSE TRADE
+    # ========================================================
 
-
-    def close_trade(self, ticket):
+    def close_trade(
+        self,
+        ticket=None,
+        trade=None,
+    ):
         """
-        Move trade from open list to closed list.
+        Move an active trade into closed trades.
+
+        Either `ticket` or `trade` may be supplied.
+
+        Returns the closed trade or None.
         """
 
-        trade = self.remove_trade(ticket)
+        target = None
 
-        if trade:
+        # ----------------------------------------------------
+        # Direct trade reference
+        # ----------------------------------------------------
 
-            trade.status = "CLOSED"
+        if trade is not None:
 
-            self.closed_trades.append(trade)
+            target = trade
 
-            return trade
+            ticket = getattr(
+                trade,
+                "ticket",
+                None,
+            )
 
-        return None
+            if ticket is not None:
 
+                target = self.remove_trade(
+                    ticket
+                )
 
+            else:
+
+                # Remove by object identity.
+                for index, active in enumerate(
+                    list(self.open_trades)
+                ):
+
+                    if active is trade:
+
+                        target = (
+                            self.open_trades.pop(
+                                index
+                            )
+                        )
+
+                        break
+
+        # ----------------------------------------------------
+        # Ticket lookup
+        # ----------------------------------------------------
+
+        elif ticket is not None:
+
+            target = self.remove_trade(
+                ticket
+            )
+
+        if target is None:
+
+            return None
+
+        target.status = "CLOSED"
+
+        # Prevent duplicate closed entries.
+        if target not in self.closed_trades:
+
+            self.closed_trades.append(
+                target
+            )
+
+        return target
+
+    # ========================================================
+    # OPEN TRADES
+    # ========================================================
 
     def get_open_trades(self):
         """
-        Return active trades.
+        Return a copy of active trades.
         """
 
-        return self.open_trades
+        return list(
+            self.open_trades
+        )
 
-
+    # ========================================================
+    # CLOSED TRADES
+    # ========================================================
 
     def get_closed_trades(self):
         """
-        Return closed trades.
+        Return a copy of closed trades.
         """
 
-        return self.closed_trades
+        return list(
+            self.closed_trades
+        )
 
+    # ========================================================
+    # ALL TRADES
+    # ========================================================
 
+    def get_all_trades(self):
+        """
+        Return all active and closed trades.
+        """
+
+        return (
+            list(self.open_trades)
+            +
+            list(self.closed_trades)
+        )
+
+    # ========================================================
+    # COUNTS
+    # ========================================================
 
     def get_open_trade_count(self):
-        """
-        Count active trades.
-        """
 
-        return len(self.open_trades)
-
-
+        return len(
+            self.open_trades
+        )
 
     def get_closed_trade_count(self):
-        """
-        Count closed trades.
-        """
 
-        return len(self.closed_trades)
+        return len(
+            self.closed_trades
+        )
 
+    def get_total_trade_count(self):
 
+        return (
+            len(self.open_trades)
+            +
+            len(self.closed_trades)
+        )
 
-    def trade_exists(self, ticket):
-        """
-        Check if ticket exists in open trades.
-        """
+    # ========================================================
+    # EXISTENCE
+    # ========================================================
+
+    def trade_exists(
+        self,
+        ticket,
+    ):
+
+        if ticket is None:
+            return False
 
         for trade in self.open_trades:
 
-            if trade.ticket == ticket:
+            if getattr(
+                trade,
+                "ticket",
+                None,
+            ) == ticket:
 
                 return True
 
         return False
 
+    # ========================================================
+    # CLEAR
+    # ========================================================
 
-
-    def get_all_trades(self):
+    def clear(self):
         """
-        Return all trades.
+        Clear portfolio state.
+
+        Primarily useful for tests/simulation resets.
         """
 
-        return (
-            self.open_trades +
-            self.closed_trades
-        )
+        self.open_trades.clear()
+
+        self.closed_trades.clear()

@@ -1,8 +1,16 @@
 """
 Trade Executor for TrendGuard AI.
 
-Controls the complete trade execution workflow.
+Controls the internal trade execution workflow.
+
+IMPORTANT:
+
+This executor currently uses the simulator.
+
+It does NOT call MT5 order_send().
 """
+
+from __future__ import annotations
 
 from execution.validator import TradeValidator
 from execution.simulator import TradeSimulator
@@ -14,76 +22,227 @@ from execution.trade_history import TradeHistory
 
 class TradeExecutor:
 
-    def __init__(self):
+    def __init__(
+        self,
+        portfolio_manager=None,
+        trade_history=None,
+        simulator=None,
+    ):
 
-        self.validator = TradeValidator()
-        self.simulator = TradeSimulator()
+        self.validator = (
+            TradeValidator()
+        )
+
+        self.simulator = (
+            simulator
+            if simulator is not None
+            else TradeSimulator()
+        )
+
         self.manager = None
 
-        # Track active trades
-        self.portfolio = PortfolioManager()
+        # ----------------------------------------------------
+        # Shared portfolio.
+        #
+        # TradingEngine can inject its own PortfolioManager.
+        # ----------------------------------------------------
 
-        # Store trade history
-        self.history = TradeHistory()
+        self.portfolio = (
+            portfolio_manager
+            if portfolio_manager is not None
+            else PortfolioManager()
+        )
 
-    def process_trade(self, trade: Trade, profile, account):
+        # ----------------------------------------------------
+        # Shared history.
+        # ----------------------------------------------------
+
+        self.history = (
+            trade_history
+            if trade_history is not None
+            else TradeHistory()
+        )
+
+    # ========================================================
+    # PROCESS TRADE
+    # ========================================================
+
+    def process_trade(
+        self,
+        trade: Trade,
+        profile,
+        account,
+    ):
         """
-        Validate and execute a trade.
+        Validate and process a trade through the current
+        simulation execution pipeline.
+
+        The order is:
+
+            ExecutionManager
+                ↓
+            Validator
+                ↓
+            Simulator
+                ↓
+            Portfolio
+                ↓
+            History
         """
 
-        # Create execution manager
-        self.manager = ExecutionManager(profile, account)
+        if trade is None:
 
-        # Step 1: Risk check
-        allowed, reason = self.manager.can_execute(trade)
+            return None
+
+        # ----------------------------------------------------
+        # Create execution manager.
+        # ----------------------------------------------------
+
+        self.manager = (
+            ExecutionManager(
+                profile,
+                account,
+            )
+        )
+
+        # ----------------------------------------------------
+        # STEP 1 — RISK / EXECUTION POLICY
+        # ----------------------------------------------------
+
+        allowed, reason = (
+            self.manager.can_execute(
+                trade
+            )
+        )
 
         if not allowed:
-            trade.reject(reason)
+
+            trade.reject(
+                reason
+            )
+
             return trade
 
-        # Step 2: Validation
-        approved, reason = self.validator.validate(trade)
+        # ----------------------------------------------------
+        # STEP 2 — STRUCTURAL VALIDATION
+        # ----------------------------------------------------
+
+        approved, reason = (
+            self.validator.validate(
+                trade
+            )
+        )
 
         if not approved:
-            trade.reject(reason)
+
+            trade.reject(
+                reason
+            )
+
             return trade
 
-        # Step 3: Execute trade
-        executed_trade = self.simulator.open_trade(trade)
+        # ----------------------------------------------------
+        # STEP 3 — SIMULATED EXECUTION
+        # ----------------------------------------------------
 
-        # Step 4: Add to portfolio
-        self.portfolio.add_trade(executed_trade)
+        executed_trade = (
+            self.simulator.open_trade(
+                trade
+            )
+        )
 
-        # Step 5: Save to history
-        self.history.add_trade(executed_trade)
+        # ----------------------------------------------------
+        # STEP 4 — PORTFOLIO
+        # ----------------------------------------------------
 
-        # Step 6: Update execution statistics
+        self.portfolio.add_trade(
+            executed_trade
+        )
+
+        # ----------------------------------------------------
+        # STEP 5 — HISTORY
+        # ----------------------------------------------------
+
+        self.history.add_trade(
+            executed_trade
+        )
+
+        # ----------------------------------------------------
+        # STEP 6 — STATISTICS
+        # ----------------------------------------------------
+
         self.manager.record_trade()
 
         return executed_trade
 
-    def close_trade(self, trade: Trade, exit_price: float, account):
+    # ========================================================
+    # CLOSE TRADE
+    # ========================================================
+
+    def close_trade(
+        self,
+        trade: Trade,
+        exit_price: float,
+        account,
+    ):
         """
-        Close an existing trade.
+        Close an existing simulated trade.
         """
 
-        # Simulate closing the trade
-        closed_trade = self.simulator.close_trade(
-            trade,
-            exit_price
+        if trade is None:
+
+            return None
+
+        # ----------------------------------------------------
+        # Simulated close.
+        # ----------------------------------------------------
+
+        closed_trade = (
+            self.simulator.close_trade(
+                trade,
+                exit_price,
+            )
         )
 
-        # Update account balance
+        # ----------------------------------------------------
+        # Update account balance.
+        #
+        # AccountManager owns the actual balance update logic.
+        # ----------------------------------------------------
+
+        current_balance = float(
+            getattr(
+                account,
+                "balance",
+                0.0,
+            )
+            or 0.0
+        )
+
+        new_balance = (
+            current_balance
+            +
+            float(
+                closed_trade.profit
+            )
+        )
+
         account.update_balance(
-            account.balance + closed_trade.profit
+            new_balance
         )
 
-        # Remove from portfolio
+        # ----------------------------------------------------
+        # Portfolio.
+        # ----------------------------------------------------
+
         self.portfolio.close_trade(
-            closed_trade.ticket
+            trade=closed_trade
         )
 
-        # Save closed trade
+        # ----------------------------------------------------
+        # History.
+        # ----------------------------------------------------
+
         self.history.add_trade(
             closed_trade
         )

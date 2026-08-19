@@ -1,0 +1,27 @@
+{
+    "total_trades": 54,
+    "wins": 4,
+    "losses": 50,
+    "total_profit": -2424.7200000000003,
+    "patterns": {
+        "STRONG_BUY": {
+            "trades": 47,
+            "wins": 4,
+            "losses": 43,
+            "profit": -1906.3400000000001
+        },
+        "WEAK_BUY": {
+            "trades": 5,
+            "wins": 0,
+            "losses": 5,
+            "profit": -392.19999999999993
+        },
+        "BUY": {
+            "trades": 2,
+            "wins": 0,
+            "losses": 2,
+            "profit": -126.17999999999999
+        }
+    },
+    "last_update": "2026-08-10 10:05:08"
+}

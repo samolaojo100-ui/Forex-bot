@@ -1,0 +1,3 @@
+asyncpg
+PyJWT
+pydantic[email]

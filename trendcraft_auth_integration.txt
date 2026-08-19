@@ -1,0 +1,38 @@
+TRENDCRAFT AUTH INTEGRATION
+
+1) Copy these files into forex-bot-main:
+   - trendcraft_users.py
+   - trendcraft_auth.py
+
+2) Add to .env:
+   DATABASE_URL=postgresql://YOUR_USER:YOUR_PASSWORD@YOUR_HOST:5432/YOUR_DB
+   TRENDCRAFT_JWT_SECRET=replace-with-a-long-random-secret
+   TRENDCRAFT_JWT_TTL_HOURS=12
+
+3) Install:
+   pip install -r trendcraft_auth_requirements.txt
+
+4) Add these imports to trendcraft_api.py:
+   from trendcraft_auth import router as auth_router
+   from trendcraft_users import init_user_schema
+
+5) Immediately after app = FastAPI(...), add:
+   app.include_router(auth_router)
+
+6) Add startup initialization:
+
+   @app.on_event("startup")
+   async def init_trendcraft_user_schema():
+       await init_user_schema()
+
+7) New API endpoints:
+   POST /api/auth/register
+   POST /api/auth/login
+   GET  /api/auth/me
+   PATCH /api/auth/settings
+
+IMPORTANT:
+- This is the foundation for multi-user isolation.
+- Do not store broker passwords in trendcraft_broker_connections.
+- credential_ref is only a placeholder for a future secret-management layer.
+- Do not enable AUTOMATIC execution yet.

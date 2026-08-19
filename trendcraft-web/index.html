@@ -1,0 +1,847 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0"
+    >
+
+    <title>TrendCraft</title>
+
+    <meta
+        name="description"
+        content="TrendCraft — beginner-friendly AI market intelligence."
+    >
+
+    <link
+        rel="preconnect"
+        href="https://fonts.googleapis.com"
+    >
+
+    <link
+        rel="preconnect"
+        href="https://fonts.gstatic.com"
+    >
+
+    <link
+        rel="stylesheet"
+        href="style.css"
+    >
+
+</head>
+
+
+<body>
+
+<div class="app-shell">
+
+    <!-- ======================================================
+         HEADER
+         ====================================================== -->
+
+    <header class="topbar">
+
+        <div class="brand-lockup">
+
+            <div
+                class="brand-mark"
+                aria-hidden="true"
+            >
+                <span></span>
+                <span></span>
+                <span></span>
+
+                <span></span>
+                <span></span>
+                <span></span>
+
+                <span></span>
+                <span></span>
+                <span></span>
+            </div>
+
+            <div>
+
+                <div class="brand-name">
+                    TrendCraft
+                </div>
+
+                <div class="brand-tag">
+                    Build smarter trades.
+                </div>
+
+            </div>
+
+        </div>
+
+
+        <div class="top-actions">
+
+            <div
+                class="status-pill live"
+                data-backend-status
+            >
+                <span class="dot"></span>
+                Connecting...
+            </div>
+
+
+            <button
+                class="ghost-btn"
+                id="helpBtn"
+                type="button"
+            >
+                How it works
+            </button>
+
+
+            <div
+                class="avatar"
+                aria-label="Sam Olaojo"
+            >
+                SO
+            </div>
+
+        </div>
+
+    </header>
+
+
+    <!-- ======================================================
+         MAIN
+         ====================================================== -->
+
+    <main class="content">
+
+
+        <!-- ==================================================
+             HERO
+             ================================================== -->
+
+        <section class="hero reveal">
+
+            <div>
+
+                <div class="eyebrow">
+                    MARKET INTELLIGENCE
+                </div>
+
+                <h1>
+                    Turn market noise into a clear next move.
+                </h1>
+
+                <p class="hero-copy">
+
+                    TrendCraft watches the market,
+                    explains promising setups in plain
+                    language, and checks account risk
+                    before a trade can ever be considered.
+
+                </p>
+
+            </div>
+
+
+            <div class="hero-mini-card">
+
+                <div class="mini-label">
+                    ACTIVE SETUPS
+                </div>
+
+                <div
+                    class="mini-value"
+                    data-setup-count
+                >
+                    0
+                </div>
+
+                <div class="mini-copy">
+                    being monitored
+                </div>
+
+                <div class="mini-bar">
+
+                    <span
+                        style="width:0%"
+                    ></span>
+
+                </div>
+
+                <div
+                    class="mini-foot"
+                >
+                    Waiting for stronger setups
+                </div>
+
+            </div>
+
+        </section>
+
+
+        <!-- ==================================================
+             TRADING MODE
+             ================================================== -->
+
+        <section class="mode-card reveal delay-1">
+
+            <div class="mode-copy">
+
+                <div class="eyebrow">
+                    TRADING MODE
+                </div>
+
+                <h2>
+                    Start in Manual mode
+                </h2>
+
+                <p
+                    data-mode-description
+                >
+                    You stay in control.
+                    TrendCraft sends validated
+                    signals to you.
+                </p>
+
+            </div>
+
+
+            <div class="mode-toggle-wrap">
+
+                <button
+                    class="mode-btn active"
+                    data-mode="manual"
+                    data-trading-mode="MANUAL"
+                    type="button"
+                >
+                    Manual
+                </button>
+
+
+                <button
+                    class="mode-btn"
+                    data-mode="automatic"
+                    data-trading-mode="AUTOMATIC"
+                    type="button"
+                >
+                    Automatic
+                </button>
+
+
+                <div
+                    class="mode-note"
+                    id="modeNote"
+                    data-mode-note
+                >
+                    You stay in control.
+                </div>
+
+            </div>
+
+        </section>
+
+
+        <!-- ==================================================
+             ACCOUNT / STATUS CARDS
+             ================================================== -->
+
+        <section class="grid-4 reveal delay-2">
+
+
+            <!-- ACCOUNT -->
+
+            <article
+                class="stat-card block-card"
+            >
+
+                <div
+                    class="stat-icon grass"
+                >
+                    $
+                </div>
+
+                <div>
+
+                    <div class="stat-label">
+                        Account
+                    </div>
+
+                    <div
+                        class="stat-value"
+                        data-account-balance
+                    >
+                        Loading...
+                    </div>
+
+                    <div
+                        class="stat-sub"
+                        data-account-type
+                    >
+                        Connecting...
+                    </div>
+
+                </div>
+
+            </article>
+
+
+            <!-- RISK -->
+
+            <article
+                class="stat-card block-card"
+            >
+
+                <div
+                    class="stat-icon stone"
+                >
+                    %
+                </div>
+
+                <div>
+
+                    <div class="stat-label">
+                        Risk per trade
+                    </div>
+
+                    <div class="stat-value">
+                        1.0%
+                    </div>
+
+                    <div class="stat-sub">
+                        account-aware risk
+                    </div>
+
+                </div>
+
+            </article>
+
+
+            <!-- WATCH -->
+
+            <article
+                class="stat-card block-card"
+            >
+
+                <div
+                    class="stat-icon gold"
+                >
+                    ◎
+                </div>
+
+                <div>
+
+                    <div class="stat-label">
+                        Watched
+                    </div>
+
+                    <div
+                        class="stat-value"
+                        data-watch-count
+                    >
+                        0
+                    </div>
+
+                    <div class="stat-sub">
+                        waiting for stronger setups
+                    </div>
+
+                </div>
+
+            </article>
+
+
+            <!-- QUALIFIED -->
+
+            <article
+                class="stat-card block-card"
+            >
+
+                <div
+                    class="stat-icon quartz"
+                >
+                    ✓
+                </div>
+
+                <div>
+
+                    <div class="stat-label">
+                        Qualified
+                    </div>
+
+                    <div
+                        class="stat-value"
+                        data-qualified-count
+                    >
+                        0
+                    </div>
+
+                    <div class="stat-sub">
+                        75%+ and structure clear
+                    </div>
+
+                </div>
+
+            </article>
+
+        </section>
+
+
+        <!-- ==================================================
+             LIVE SETUPS
+             ================================================== -->
+
+        <section
+            class="section reveal delay-3"
+            data-page-section="dashboard"
+        >
+
+            <div class="section-head">
+
+                <div>
+
+                    <div class="eyebrow">
+                        LIVE SETUPS
+                    </div>
+
+                    <h2>
+                        What TrendCraft is watching
+                    </h2>
+
+                </div>
+
+
+                <button
+                    class="ghost-btn"
+                    id="refreshBtn"
+                    data-refresh
+                    type="button"
+                >
+                    Refresh
+                </button>
+
+            </div>
+
+
+            <div
+                class="setup-list"
+                id="setupList"
+                data-watchlist
+            >
+
+                <article
+                    class="setup-card block-card"
+                >
+
+                    <div class="setup-main">
+
+                        <div class="pair-row">
+
+                            <span class="pair">
+                                Loading...
+                            </span>
+
+                            <span class="state watch">
+                                SCANNING
+                            </span>
+
+                        </div>
+
+                        <div class="setup-headline">
+
+                            TrendCraft is checking the market.
+
+                        </div>
+
+                        <div class="setup-explain">
+
+                            The dashboard will display active
+                            WATCH and QUALIFIED setups here.
+
+                        </div>
+
+                    </div>
+
+                </article>
+
+            </div>
+
+        </section>
+
+
+        <!-- ==================================================
+             ACCOUNT INFORMATION
+             ================================================== -->
+
+        <section class="section reveal delay-3">
+
+            <div class="section-head">
+
+                <div>
+
+                    <div class="eyebrow">
+                        ACCOUNT
+                    </div>
+
+                    <h2>
+                        Your trading account
+                    </h2>
+
+                </div>
+
+            </div>
+
+
+            <div class="grid-4">
+
+
+                <article
+                    class="stat-card block-card"
+                >
+
+                    <div
+                        class="stat-icon grass"
+                    >
+                        $
+                    </div>
+
+                    <div>
+
+                        <div class="stat-label">
+                            Balance
+                        </div>
+
+                        <div
+                            class="stat-value"
+                            data-account-balance
+                        >
+                            Loading...
+                        </div>
+
+                        <div class="stat-sub">
+                            Current broker balance
+                        </div>
+
+                    </div>
+
+                </article>
+
+
+                <article
+                    class="stat-card block-card"
+                >
+
+                    <div
+                        class="stat-icon quartz"
+                    >
+                        ↗
+                    </div>
+
+                    <div>
+
+                        <div class="stat-label">
+                            Equity
+                        </div>
+
+                        <div
+                            class="stat-value"
+                            data-account-equity
+                        >
+                            Loading...
+                        </div>
+
+                        <div class="stat-sub">
+                            Current account equity
+                        </div>
+
+                    </div>
+
+                </article>
+
+
+                <article
+                    class="stat-card block-card"
+                >
+
+                    <div
+                        class="stat-icon stone"
+                    >
+                        ◈
+                    </div>
+
+                    <div>
+
+                        <div class="stat-label">
+                            Broker
+                        </div>
+
+                        <div
+                            class="stat-value"
+                            data-account-broker
+                        >
+                            Loading...
+                        </div>
+
+                        <div class="stat-sub">
+                            Connected broker
+                        </div>
+
+                    </div>
+
+                </article>
+
+
+                <article
+                    class="stat-card block-card"
+                >
+
+                    <div
+                        class="stat-icon gold"
+                    >
+                        ⛨
+                    </div>
+
+                    <div>
+
+                        <div class="stat-label">
+                            Mode
+                        </div>
+
+                        <div
+                            class="stat-value"
+                            data-current-mode
+                        >
+                            Manual
+                        </div>
+
+                        <div
+                            class="stat-sub"
+                            data-mode-description
+                        >
+                            You stay in control.
+                        </div>
+
+                    </div>
+
+                </article>
+
+
+            </div>
+
+        </section>
+
+
+        <!-- ==================================================
+             BEGINNER MODE
+             ================================================== -->
+
+        <section
+            class="how-section reveal delay-4"
+            data-page-section="learn"
+        >
+
+            <div class="section-head">
+
+                <div>
+
+                    <div class="eyebrow">
+                        BEGINNER MODE
+                    </div>
+
+                    <h2>
+                        Four simple stages
+                    </h2>
+
+                </div>
+
+            </div>
+
+
+            <div class="stage-grid">
+
+
+                <article class="stage-card">
+
+                    <div class="stage-num">
+                        01
+                    </div>
+
+                    <div class="stage-icon">
+                        ⛏
+                    </div>
+
+                    <h3>
+                        Scanning
+                    </h3>
+
+                    <p>
+                        TrendCraft checks the market for
+                        interesting conditions.
+                    </p>
+
+                </article>
+
+
+                <article class="stage-card">
+
+                    <div class="stage-num">
+                        02
+                    </div>
+
+                    <div class="stage-icon">
+                        🧭
+                    </div>
+
+                    <h3>
+                        Watching
+                    </h3>
+
+                    <p>
+                        A promising setup stays on the
+                        watchlist while the market develops.
+                    </p>
+
+                </article>
+
+
+                <article class="stage-card">
+
+                    <div class="stage-num">
+                        03
+                    </div>
+
+                    <div class="stage-icon">
+                        🟩
+                    </div>
+
+                    <h3>
+                        Qualified
+                    </h3>
+
+                    <p>
+                        The setup reaches the confidence
+                        and structure requirements.
+                    </p>
+
+                </article>
+
+
+                <article class="stage-card">
+
+                    <div class="stage-num">
+                        04
+                    </div>
+
+                    <div class="stage-icon">
+                        🛡
+                    </div>
+
+                    <h3>
+                        Risk checked
+                    </h3>
+
+                    <p>
+                        Your account size and broker rules
+                        are checked before action.
+                    </p>
+
+                </article>
+
+
+            </div>
+
+        </section>
+
+    </main>
+
+
+    <!-- ======================================================
+         FOOTER
+         ====================================================== -->
+
+    <footer class="footer">
+
+        <div>
+            TrendCraft
+        </div>
+
+        <div>
+            Built by Sam Olaojo
+        </div>
+
+    </footer>
+
+</div>
+
+
+<!-- ==========================================================
+     HELP DIALOG
+     ========================================================== -->
+
+<dialog
+    id="helpDialog"
+    class="help-dialog"
+>
+
+    <div class="dialog-body">
+
+        <div class="eyebrow">
+            HOW IT WORKS
+        </div>
+
+        <h2>
+            Think of TrendCraft as a market guide.
+        </h2>
+
+        <p>
+
+            TrendCraft scans the market,
+            watches promising setups,
+            checks your account risk,
+            and only considers a setup qualified
+            after the required safety checks pass.
+
+        </p>
+
+        <p>
+
+            Manual mode keeps you in control.
+            Automatic trading is a separate future
+            feature with additional broker controls.
+
+        </p>
+
+        <button
+            class="primary-btn"
+            id="closeHelp"
+            type="button"
+        >
+            Got it
+        </button>
+
+    </div>
+
+</dialog>
+
+
+<!-- ==========================================================
+     TOAST
+     ========================================================== -->
+
+<div
+    class="trendcraft-toast"
+    data-toast
+>
+</div>
+
+
+<script
+    src="app.js"
+    defer
+></script>
+
+</body>
+
+</html>

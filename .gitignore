@@ -19,3 +19,25 @@ env/
 # OS files
 .DS_Store
 Thumbs.db
+# Local environment/config files
+*.env
+* .env
+notepad .env
+
+# Local environment/config files
+*.env
+notepad .env
+
+# Local secret/config files
+notepad .env
+*.env
+
+# Local/generated market data
+.market_cache/
+*.csv
+
+# Generated reports
+reports/
+
+# Generated archives
+*.zip
