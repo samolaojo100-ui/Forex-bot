@@ -4,8 +4,6 @@ from telegram import Update
 from telegram.ext import (
     Application,
     CommandHandler,
-    MessageHandler,
-    filters,
 )
 
 from config import BOT_TOKEN
@@ -53,105 +51,52 @@ async def post_init(app: Application):
     the Telegram application has been created.
     """
 
+    # --------------------------------------------------------
+    # DATABASE INITIALIZATION
+    # --------------------------------------------------------
+
     try:
         await init_db()
-        logger.info("✅ Database initialized")
+        logger.info("Database initialized successfully")
 
-    except Exception as exc:
-        logger.error(
-            "❌ Database initialization failed: %s",
-            exc,
-            exc_info=True,
-        )
+    except Exception:
+        logger.exception("Database initialization failed")
         raise
+
+    # --------------------------------------------------------
+    # SCHEDULER INITIALIZATION
+    # --------------------------------------------------------
 
     try:
         await start_scheduler(app)
-        logger.info("✅ Scheduler initialized")
+        logger.info("Scheduler started successfully")
 
-    except Exception as exc:
-        logger.error(
-            "❌ Scheduler initialization failed: %s",
-            exc,
-            exc_info=True,
-        )
+    except Exception:
+        logger.exception("Scheduler startup failed")
         raise
 
-    logger.info("✅ TrendGuard AI bot started")
-
 
 # ============================================================
-# TEMPORARY TELEGRAM UPDATE DEBUGGER
+# APPLICATION BUILDER
 # ============================================================
 
-async def debug_update(
-    update: Update,
-    context,
-):
+def build_application() -> Application:
     """
-    Temporary catch-all logger.
-
-    This tells us whether Telegram updates are actually
-    reaching the Python application.
-
-    Remove this after Telegram /start is confirmed working.
-    """
-
-    try:
-        logger.info(
-            "📩 INCOMING TELEGRAM UPDATE: %s",
-            update,
-        )
-
-    except Exception as exc:
-        logger.error(
-            "❌ Failed to log incoming update: %s",
-            exc,
-            exc_info=True,
-        )
-
-
-# ============================================================
-# ERROR HANDLER
-# ============================================================
-
-async def error_handler(
-    update: object,
-    context,
-):
-    """
-    Global Telegram error handler.
-    """
-
-    logger.error(
-        "❌ Telegram application error: %s",
-        context.error,
-        exc_info=context.error,
-    )
-
-
-# ============================================================
-# BOT
-# ============================================================
-
-def main():
-    """
-    Create and start the Telegram bot.
+    Build and configure the TrendGuard AI Telegram application.
     """
 
     # --------------------------------------------------------
-    # Validate token
+    # BOT TOKEN VALIDATION
     # --------------------------------------------------------
 
     if not BOT_TOKEN:
         raise RuntimeError(
             "BOT_TOKEN is missing. "
-            "Set BOT_TOKEN in the environment/config "
-            "before starting the bot."
+            "Check your environment variables or config.py."
         )
 
     # --------------------------------------------------------
-    # Create application
+    # APPLICATION
     # --------------------------------------------------------
 
     app = (
@@ -207,20 +152,12 @@ def main():
         )
     )
 
-    # --------------------------------------------------------
-    # OWNER APPROVAL
-    # --------------------------------------------------------
-
     app.add_handler(
         CommandHandler(
             "approve",
             approve_command,
         )
     )
-
-    # --------------------------------------------------------
-    # OWNER DEBUG
-    # --------------------------------------------------------
 
     app.add_handler(
         CommandHandler(
@@ -229,73 +166,57 @@ def main():
         )
     )
 
-    # --------------------------------------------------------
-    # BALANCE CONVERSATION
-    # --------------------------------------------------------
+    # ========================================================
+    # SET BALANCE CONVERSATION HANDLER
+    # ========================================================
 
     app.add_handler(
         build_setbalance_handler()
     )
 
     # ========================================================
-    # TEMPORARY CATCH-ALL UPDATE LOGGER
+    # APPLICATION READY
     # ========================================================
+
+    logger.info("Telegram application configured successfully")
+
+    return app
+
+
+# ============================================================
+# MAIN
+# ============================================================
+
+def main():
+    """
+    Start the TrendGuard AI Telegram bot.
+    """
+
+    logger.info("Starting TrendGuard AI...")
+
+    # --------------------------------------------------------
+    # BUILD APPLICATION
+    # --------------------------------------------------------
+
+    app = build_application()
+
+    logger.info("Telegram application built successfully")
+
+    # --------------------------------------------------------
+    # START BOT
     #
-    # group=99 means this runs after the normal command
-    # handlers. It is only here to diagnose Telegram delivery.
+    # post_init() will automatically run during startup.
     #
-    # IMPORTANT:
-    # This does NOT respond to the user.
-    # It only logs the incoming Telegram update.
-    #
-    # ========================================================
+    # post_init():
+    #     1. Initializes database
+    #     2. Starts scheduler
+    # --------------------------------------------------------
 
-    app.add_handler(
-        MessageHandler(
-            filters.ALL,
-            debug_update,
-        ),
-        group=99,
+    logger.info("Starting Telegram polling...")
+
+    app.run_polling(
+        allowed_updates=Update.ALL_TYPES,
     )
-
-    # ========================================================
-    # GLOBAL ERROR HANDLER
-    # ========================================================
-
-    app.add_error_handler(
-        error_handler
-    )
-
-    # ========================================================
-    # START POLLING
-    # ========================================================
-
-    logger.info(
-        "🚀 Starting TrendGuard AI..."
-    )
-
-    try:
-        app.run_polling(
-            drop_pending_updates=True
-        )
-
-    except KeyboardInterrupt:
-        logger.info(
-            "🛑 Bot stopped by user"
-        )
-
-    except Exception as exc:
-        logger.error(
-            "❌ Bot polling failed: %s",
-            exc,
-            exc_info=True,
-        )
-        raise
-
-    finally:
-        logger.info(
-            "🛑 TrendGuard AI stopped"
-        )
 
 
 # ============================================================
