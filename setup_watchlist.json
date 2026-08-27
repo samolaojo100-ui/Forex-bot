@@ -62,5 +62,26 @@
     "updated_at": "2026-08-14T15:42:30.500874+00:00",
     "last_reason": "Confidence 47% < 60%.",
     "last_price": 1.35059
+  },
+  "ETH/USD:BUY": {
+    "key": "ETH/USD:BUY",
+    "pair": "ETH/USD",
+    "direction": "BUY",
+    "confidence": 82.0,
+    "confluence": 7,
+    "mtf_aligned": true,
+    "entry": 2448.0,
+    "sl": 2400.0,
+    "tp1": 2540.0,
+    "status": "QUALIFIED",
+    "created_at": "2026-08-27T00:22:20.478216+00:00",
+    "updated_at": "2026-08-27T00:22:20.528138+00:00",
+    "last_reason": "Confidence 82% >= 75% and strategy gates passed.",
+    "last_price": 2448.0,
+    "qualified_fingerprint": "4b163f7fc2757bfe874ffa2d719b1b64995c723b389d18e68e048ca78360acb1",
+    "delivery_status": "PENDING",
+    "delivered_fingerprint": "df6c33297cb54af795cbdbd6727f68a538c26a65038b23b909241bc84a7a4cc0",
+    "delivered_at": "",
+    "delivery_attempts": 0
   }
 }
