@@ -1,71 +1,108 @@
 from fastapi import FastAPI, Query
 from fastapi.middleware.cors import CORSMiddleware
-from dataclasses import asdict
 
-from data_fetcher import fetch_multiple_pairs
-from signal_engine import scan_pairs
-from config import ALL_PAIRS, ACCOUNT_BALANCE
 from db import init_db, get_stats, get_history
 
-app = FastAPI()
 
-# Allows the React Native app (via Expo Snack/Go, and later the built app)
-# to call this API from a different origin. Wide open for now since this
-# is a personal-use app with no public signup — tighten later if this
-# ever gets exposed more broadly.
+app = FastAPI(
+    title="TrendGuard AI API",
+    version="0.1.0",
+)
+
+
+# ---------------------------------------------------------------------------
+# CORS
+# ---------------------------------------------------------------------------
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
-# Kept in sync with handlers.py — signals below this confidence aren't
-# considered "shown" quality. Update both places if you change this.
-MIN_CONFIDENCE_TO_SHOW = 60
 
+# ---------------------------------------------------------------------------
+# STARTUP
+# ---------------------------------------------------------------------------
 
 @app.on_event("startup")
 async def on_startup():
-    # The bot runs as a separate process (see start.py), so this API
-    # process needs its own call to make sure signals_log exists —
-    # it doesn't share memory with bot.py's post_init.
+    """
+    Initialize the PostgreSQL connection/table when the API starts.
+    """
     await init_db()
 
 
+# ---------------------------------------------------------------------------
+# HEALTH
+# ---------------------------------------------------------------------------
+
 @app.get("/health")
 def health():
-    return {"status": "ok"}
+    return {
+        "status": "ok"
+    }
 
+
+# ---------------------------------------------------------------------------
+# LATEST SIGNALS
+# ---------------------------------------------------------------------------
 
 @app.get("/signals/latest")
-async def latest_signals(balance: float = Query(default=None)):
-    bal = balance or ACCOUNT_BALANCE
+async def latest_signals(
+    limit: int = Query(default=20, ge=1, le=100)
+):
+    """
+    Return the most recently saved qualifying signals.
 
-    data_map = await fetch_multiple_pairs(ALL_PAIRS)
-    if not data_map:
-        return {"count": 0, "signals": [], "error": "Could not fetch market data"}
+    IMPORTANT:
+    This endpoint intentionally does NOT fetch Twelve Data
+    or run the signal engine.
 
-    signals = await scan_pairs(data_map, bal)
-    signals = [s for s in signals if s.confidence >= MIN_CONFIDENCE_TO_SHOW]
+    Market scanning is handled by the persistent Railway bot/scheduler.
+    Vercel only reads the persisted signals from PostgreSQL.
+    """
+
+    signals = await get_history(limit)
 
     return {
         "count": len(signals),
-        "signals": [asdict(s) for s in signals],
+        "signals": signals,
     }
 
+
+# ---------------------------------------------------------------------------
+# STATS
+# ---------------------------------------------------------------------------
 
 @app.get("/stats")
 async def stats():
     """
-    Aggregate stats from every signal that's ever been saved
-    (i.e. every signal that passed the 60% confidence bar, from
-    /signal, /crypto, /stocks, or the auto-scheduler).
+    Aggregate statistics from saved signals.
     """
     return await get_stats()
 
 
+# ---------------------------------------------------------------------------
+# SIGNAL HISTORY
+# ---------------------------------------------------------------------------
+
 @app.get("/signals/history")
-async def history(limit: int = Query(default=50, le=200)):
-    """Most recent saved signals, newest first. ?limit=N, capped at 200."""
-    return await get_history(limit)
+async def history(
+    limit: int = Query(default=50, ge=1, le=200)
+):
+    """
+    Return saved signals, newest first.
+
+    ?limit=N
+    Maximum: 200
+    """
+
+    signals = await get_history(limit)
+
+    return {
+        "count": len(signals),
+        "signals": signals,
+    }
