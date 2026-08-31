@@ -4,4 +4,4 @@ python-dotenv
 aiohttp
 asyncpg
 pandas
-numpy
+numpypython-telegram-bot>=20,<23
