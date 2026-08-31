@@ -1,7 +1,8 @@
-fastapi
+﻿fastapi
 uvicorn
 python-dotenv
 aiohttp
 asyncpg
 pandas
-numpypython-telegram-bot>=20,<23
+numpy
+python-telegram-bot>=20,<23
