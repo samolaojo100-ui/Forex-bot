@@ -5,4 +5,5 @@ aiohttp
 asyncpg
 pandas
 numpy
+APScheduler>=3.10,<4
 python-telegram-bot>=20,<23
