@@ -1,112 +1,242 @@
-# TrendGuard AI — Forex & Crypto Signal Bot
+# TrendCraft AI
 
-A Telegram bot that scans Forex pairs, Gold, and major cryptocurrencies for high-confidence trading setups using multi-timeframe technical analysis, then delivers structured trade plans (entry, stop loss, take profits, lot sizing) straight to chat.
+**TrendCraft AI** is a modular AI-assisted market analysis, signal generation, setup monitoring, risk-validation, broker-validation, and trading-system development platform.
 
-Built with Python, deployed on Railway, powered by the [TwelveData](https://twelvedata.com) API.
+The project combines:
 
----
+- Multi-timeframe market analysis
+- Technical indicator confluence
+- Market-regime detection
+- Support and resistance analysis
+- ATR-based volatility analysis
+- Signal confidence scoring
+- WATCH / QUALIFIED setup lifecycle management
+- Risk management
+- Broker-aware position sizing
+- MetaTrader 5 broker validation
+- MT5 `order_check()` dry-run validation
+- Telegram signal delivery
+- PostgreSQL persistence
+- FastAPI backend
+- React/Vite dashboard
+- APScheduler background monitoring
 
-## ✨ Features
-
-- **8-indicator confluence scoring** — RSI, MACD, Stochastic, Bollinger %B, ATR, ADX, CCI, Williams %R
-- **Multi-timeframe analysis** — signals require agreement across multiple timeframes before being shown
-- **Daily trend gate** — flags or blocks setups that fight a strong, established daily trend
-- **Support/Resistance awareness** — downgrades confidence for entries sitting too close to a key level
-- **News filter** — avoids signaling around high-impact economic events
-- **Confidence threshold** — only shows signals at or above a configurable confidence floor (default: 65%), so low-conviction noise doesn't reach you
-- **Full trade plan per signal** — Entry, SL, TP1/TP2/TP3, Partial TP, Invalidation level, lot size, and risk amount based on your account balance
-- **Market regime context** — trend direction, volatility, session quality (London/NY/Overlap), ADX strength
-- **Candle pattern detection** — flags patterns like doji, three black crows, etc. on relevant timeframes
-- **Crypto runs 24/7** — independent of Forex market hours
-- **Auto-scan** — background job re-checks the market on an interval and can notify proactively
-
----
-
-## 🤖 Commands
-
-| Command | Description |
-|---|---|
-| `/start` | Welcome message and command list |
-| `/signal` | Full scan — Forex + Gold + Crypto (weekdays) |
-| `/crypto` | Crypto-only scan, available 24/7 |
-| `/setbalance` | Set your trading balance (used for lot sizing & risk calc) |
-| `/status` | Current session info + upcoming high-impact news |
-| `/help` | Usage guide |
+> **Current execution status: CONTROLLED DRY-RUN / VALIDATION MVP**
+>
+> Live autonomous order placement is intentionally disabled.
+>
+> The current system may perform market analysis, risk validation, broker validation, and MT5 `order_check()` validation, but it does **not** submit live orders through `MetaTrader5.order_send()`.
 
 ---
 
-## 📊 Pairs Covered
+# Table of Contents
 
-**Forex:** EUR/USD · GBP/USD · USD/JPY · USD/CHF · AUD/USD · USD/CAD
-**Metals:** XAU/USD (Gold)
-**Crypto:** BTC/USD · ETH/USD · BNB/USD · SOL/USD
-
----
-
-## 🧠 How a Signal Is Built
-
-1. Fetch OHLCV data across multiple timeframes (1H, 4H, 1Day) from TwelveData.
-2. Compute all 8 indicators per timeframe.
-3. Vote direction (BUY/SELL) per timeframe; require multi-timeframe alignment.
-4. Score confluence on the primary timeframe (minimum indicators must agree).
-5. Check the daily trend — penalize or block counter-trend setups.
-6. Check proximity to support/resistance — penalize entries too close to a level.
-7. Combine into a single confidence score (0–99%).
-8. **Only signals at or above the confidence threshold are shown.**
-9. Calculate ATR-based SL/TP levels, lot size, and risk in USD.
-10. Format and send to Telegram.
-
----
-
-## ⚙️ Tech Stack
-
-- **Language:** Python (async/`asyncio`)
-- **Telegram integration:** `python-telegram-bot`
-- **Data:** [TwelveData API](https://twelvedata.com)
-- **Data processing:** pandas, numpy
-- **Scheduling:** APScheduler (auto-scan job)
-- **Hosting:** [Railway](https://railway.app)
-
----
-
-## 🚀 Setup
-
-1. Clone the repo:
-   ```bash
-   git clone https://github.com/samolaojo100-ui/Forex-bot.git
-   cd Forex-bot
-   ```
-
-2. Install dependencies:
-   ```bash
-   pip install -r requirements.txt
-   ```
-
-3. Set environment variables (locally in a `.env` file, or in Railway's project variables):
-   ```
-   TELEGRAM_BOT_TOKEN=your_telegram_bot_token
-   TWELVEDATA_API_KEY=your_twelvedata_api_key
-   ```
-
-4. Run the bot:
-   ```bash
-   python main.py
-   ```
-
-### Deploying on Railway
-
-- Connect this GitHub repo to a Railway project.
-- Set the same environment variables under **Variables**.
-- Railway auto-deploys on every push to `main`.
+1. [Project Overview](#project-overview)
+2. [Current Project Status](#current-project-status)
+3. [What TrendCraft AI Does](#what-trendcraft-ai-does)
+4. [Core System Architecture](#core-system-architecture)
+5. [System Data Flow](#system-data-flow)
+6. [Signal Generation](#signal-generation)
+7. [Technical Indicators](#technical-indicators)
+8. [Multi-Timeframe Analysis](#multi-timeframe-analysis)
+9. [Confidence Scoring](#confidence-scoring)
+10. [Signal Lifecycle](#signal-lifecycle)
+11. [WATCH Monitoring](#watch-monitoring)
+12. [QUALIFIED Signals](#qualified-signals)
+13. [Risk Management](#risk-management)
+14. [Broker-Aware Position Sizing](#broker-aware-position-sizing)
+15. [MetaTrader 5 Validation](#metatrader-5-validation)
+16. [Execution Validation Pipeline](#execution-validation-pipeline)
+17. [Live Execution Safety Boundary](#live-execution-safety-boundary)
+18. [Market Sessions](#market-sessions)
+19. [Supported Markets](#supported-markets)
+20. [Telegram Bot](#telegram-bot)
+21. [FastAPI Backend](#fastapi-backend)
+22. [React/Vite Dashboard](#reactvite-dashboard)
+23. [PostgreSQL Database](#postgresql-database)
+24. [Scheduler](#scheduler)
+25. [Outcome Monitoring](#outcome-monitoring)
+26. [Project Structure](#project-structure)
+27. [Module Responsibilities](#module-responsibilities)
+28. [Installation Requirements](#installation-requirements)
+29. [Python Installation](#python-installation)
+30. [Frontend Installation](#frontend-installation)
+31. [Environment Variables](#environment-variables)
+32. [Running TrendCraft AI](#running-trendcraft-ai)
+33. [Running the FastAPI API](#running-the-fastapi-api)
+34. [Running the Frontend](#running-the-frontend)
+35. [Building the Frontend](#building-the-frontend)
+36. [Testing](#testing)
+37. [Negative-Path Testing](#negative-path-testing)
+38. [Database Configuration](#database-configuration)
+39. [Railway Deployment](#railway-deployment)
+40. [Vercel Frontend Deployment](#vercel-frontend-deployment)
+41. [Security](#security)
+42. [Credential Management](#credential-management)
+43. [Known Limitations](#known-limitations)
+44. [Technical Debt](#technical-debt)
+45. [Production Readiness Checklist](#production-readiness-checklist)
+46. [Future Development](#future-development)
+47. [Development Philosophy](#development-philosophy)
+48. [Disclaimer](#disclaimer)
 
 ---
 
-## ⚠️ Disclaimer
+# Project Overview
 
-This bot is for educational and informational purposes only. It does not constitute financial advice. Trading Forex and cryptocurrencies carries significant risk of loss. Always do your own research and never risk money you cannot afford to lose.
+TrendCraft AI is designed as a layered market-analysis and validation system.
 
----
+The fundamental architecture separates:
 
-## 📄 License
+```text
+MARKET DATA
+     ↓
+ANALYSIS
+     ↓
+SIGNAL GENERATION
+     ↓
+SETUP CLASSIFICATION
+     ↓
+RISK VALIDATION
+     ↓
+BROKER VALIDATION
+     ↓
+MT5 ORDER VALIDATION
+     ↓
+NOTIFICATION
+     ↓
+PERSISTENCE
+     ↓
+API
+     ↓
+DASHBOARD
 
-This project is provided as-is, without warranty of any kind.
+
+                         ┌──────────────────────┐
+                         │    MARKET DATA       │
+                         │ Twelve Data / MT5    │
+                         └──────────┬───────────┘
+                                    │
+                                    ▼
+                         ┌──────────────────────┐
+                         │   data_fetcher.py    │
+                         └──────────┬───────────┘
+                                    │
+                                    ▼
+                         ┌──────────────────────┐
+                         │   signal_engine.py   │
+                         │                      │
+                         │ Indicators           │
+                         │ MTF Analysis         │
+                         │ Market Regime        │
+                         │ Support/Resistance   │
+                         │ Confidence            │
+                         └──────────┬───────────┘
+                                    │
+                                    ▼
+                         ┌──────────────────────┐
+                         │  setup_watcher.py    │
+                         │                      │
+                         │ IGNORE               │
+                         │ WATCH                │
+                         │ QUALIFIED            │
+                         │ INVALIDATED          │
+                         └──────────┬───────────┘
+                                    │
+                                    ▼
+                         ┌──────────────────────┐
+                         │     scheduler.py     │
+                         │                      │
+                         │ Discovery            │
+                         │ WATCH Monitoring     │
+                         │ Outcome Monitoring   │
+                         └──────────┬───────────┘
+                                    │
+                                    ▼
+                         ┌──────────────────────┐
+                         │ ExecutionManager     │
+                         └──────────┬───────────┘
+                                    │
+                ┌───────────────────┼───────────────────┐
+                │                   │                   │
+                ▼                   ▼                   ▼
+       ┌────────────────┐  ┌────────────────┐  ┌────────────────┐
+       │  RiskManager   │  │ TradingProfile │  │ AccountManager │
+       └────────────────┘  └────────────────┘  └────────────────┘
+                │                   │                   │
+                └───────────────────┼───────────────────┘
+                                    │
+                                    ▼
+                         ┌──────────────────────┐
+                         │ MT5BrokerValidator   │
+                         └──────────┬───────────┘
+                                    │
+                                    ▼
+                         ┌──────────────────────┐
+                         │    order_check()     │
+                         └──────────┬───────────┘
+                                    │
+                                    ▼
+                          Manual / Safe Delivery
+                                    │
+                       ┌────────────┴────────────┐
+                       │                         │
+                       ▼                         ▼
+                ┌─────────────┐          ┌──────────────┐
+                │  Telegram   │          │ PostgreSQL   │
+                └─────────────┘          └──────┬───────┘
+                                                │
+                                                ▼
+                                         ┌─────────────┐
+                                         │   FastAPI   │
+                                         └──────┬──────┘
+                                                │
+                                                ▼
+                                         ┌─────────────┐
+                                         │ React/Vite  │
+                                         │  Dashboard  │
+                                         └─────────────┘
+
+
+
+                                         Market Data
+    ↓
+Data Normalization
+    ↓
+Technical Indicators
+    ↓
+Multi-Timeframe Analysis
+    ↓
+Market Regime
+    ↓
+Support / Resistance
+    ↓
+Signal Direction
+    ↓
+Confidence Calculation
+    ↓
+No-Trade Evaluation
+    ↓
+Setup Classification
+    ↓
+IGNORE / WATCH / QUALIFIED
+    ↓
+Risk Validation
+    ↓
+Account Validation
+    ↓
+Broker Metadata
+    ↓
+Position Sizing
+    ↓
+Margin Validation
+    ↓
+MT5 order_check()
+    ↓
+Signal Notification
+    ↓
+Database Persistence
+    ↓
+API
+    ↓
+Dashboard
