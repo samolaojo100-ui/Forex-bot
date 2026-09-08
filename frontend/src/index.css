@@ -1,7 +1,401 @@
+:root {
+  --bg: #14181f;
+  --panel: #1c222c;
+  --panel-border: #2a3140;
+  --text: #e8eaed;
+  --text-muted: #8a93a3;
+  --accent: #d9a441;
+  --accent-dim: #6b5730;
+  --buy: #4c9a6a;
+  --sell: #c1554a;
+  --font-ui: "IBM Plex Sans", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
 html,
-body,
-#root {
+body {
   margin: 0;
-  min-width: 100%;
-  min-height: 100%;
+  padding: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-ui);
+}
+
+#root {
+  min-height: 100vh;
+}
+
+.app {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 24px 20px 64px;
+}
+
+.app-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 24px;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.app-header h1 {
+  font-size: 1.4rem;
+  font-weight: 600;
+  margin: 0;
+  letter-spacing: -0.01em;
+}
+
+.app-header .subtitle {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  margin-top: 2px;
+}
+
+.key-gate {
+  max-width: 420px;
+  margin: 20vh auto 0;
+  text-align: center;
+}
+
+.key-gate p {
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.key-gate input {
+  width: 100%;
+  margin-top: 16px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: 300px 1fr;
+  gap: 20px;
+  align-items: start;
+}
+
+@media (max-width: 760px) {
+  .grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--panel-border);
+  border-radius: 6px;
+  padding: 18px 20px;
+}
+
+.panel + .panel {
+  margin-top: 20px;
+}
+
+.panel h2 {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  margin: 0 0 14px;
+  text-transform: none;
+}
+
+.automation-switch {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 4px 0 16px;
+  border-bottom: 1px solid var(--panel-border);
+  margin-bottom: 16px;
+}
+
+.toggle {
+  position: relative;
+  width: 52px;
+  height: 28px;
+  border-radius: 14px;
+  border: 1px solid var(--panel-border);
+  background: #10141b;
+  cursor: pointer;
+  transition: background 0.15s ease;
+  flex-shrink: 0;
+}
+
+.toggle.on {
+  background: var(--accent-dim);
+  border-color: var(--accent);
+}
+
+.toggle .knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--text-muted);
+  transition: transform 0.15s ease, background 0.15s ease;
+}
+
+.toggle.on .knob {
+  transform: translateX(24px);
+  background: var(--accent);
+}
+
+.automation-label {
+  display: flex;
+  flex-direction: column;
+}
+
+.automation-label .state {
+  font-weight: 600;
+  font-size: 1rem;
+}
+
+.automation-label .state.on {
+  color: var(--accent);
+}
+
+.automation-label .hint {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  margin-top: 2px;
+}
+
+.field-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 0;
+  font-size: 0.85rem;
+}
+
+.field-row .label {
+  color: var(--text-muted);
+}
+
+.field-row .value {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+input[type="text"],
+input[type="password"],
+input[type="number"] {
+  background: #10141b;
+  border: 1px solid var(--panel-border);
+  border-radius: 4px;
+  color: var(--text);
+  padding: 8px 10px;
+  font-family: var(--font-mono);
+  font-size: 0.9rem;
+  width: 100%;
+}
+
+input:focus-visible,
+button:focus-visible,
+.toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+button {
+  font-family: var(--font-ui);
+  font-size: 0.85rem;
+  font-weight: 500;
+  border-radius: 4px;
+  border: 1px solid var(--panel-border);
+  background: #10141b;
+  color: var(--text);
+  padding: 8px 14px;
+  cursor: pointer;
+  transition: border-color 0.15s ease;
+}
+
+button:hover {
+  border-color: var(--accent);
+}
+
+button.primary {
+  background: var(--accent-dim);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+button.reject {
+  border-color: var(--sell);
+  color: var(--sell);
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.balance-row {
+  display: flex;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.balance-row input {
+  flex: 1;
+}
+
+.approval-card {
+  border: 1px solid var(--panel-border);
+  border-left: 3px solid var(--accent);
+  border-radius: 4px;
+  padding: 14px 16px;
+  margin-bottom: 12px;
+}
+
+.approval-card:last-child {
+  margin-bottom: 0;
+}
+
+.approval-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 8px;
+}
+
+.approval-head .pair {
+  font-weight: 600;
+  font-size: 1rem;
+}
+
+.direction {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  padding: 2px 6px;
+  border-radius: 3px;
+}
+
+.direction.buy {
+  color: var(--buy);
+  background: rgba(76, 154, 106, 0.12);
+}
+
+.direction.sell {
+  color: var(--sell);
+  background: rgba(193, 85, 74, 0.12);
+}
+
+.approval-details {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+  gap: 6px 16px;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  margin-bottom: 12px;
+}
+
+.approval-details .value {
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.approval-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.empty-state {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  padding: 8px 0;
+}
+
+.signal-row,
+.execution-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--panel-border);
+  font-size: 0.85rem;
+}
+
+.signal-row:last-child,
+.execution-row:last-child {
+  border-bottom: none;
+}
+
+.signal-row .pair,
+.execution-row .pair {
+  font-weight: 500;
+  min-width: 90px;
+}
+
+.signal-row .meta,
+.execution-row .meta {
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+}
+
+.stats-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 16px;
+}
+
+.stat {
+  text-align: left;
+}
+
+.stat .num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 1.5rem;
+  font-weight: 600;
+}
+
+.stat .num.buy {
+  color: var(--buy);
+}
+
+.stat .num.sell {
+  color: var(--sell);
+}
+
+.stat .label {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  margin-top: 2px;
+}
+
+.status-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-right: 6px;
+}
+
+.status-dot.ok {
+  background: var(--buy);
+}
+
+.status-dot.bad {
+  background: var(--sell);
+}
+
+.error-banner {
+  background: rgba(193, 85, 74, 0.12);
+  border: 1px solid var(--sell);
+  color: var(--sell);
+  border-radius: 4px;
+  padding: 10px 14px;
+  font-size: 0.85rem;
+  margin-bottom: 16px;
 }

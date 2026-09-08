@@ -1,0 +1,5 @@
+trades,win_rate,profit_factor,total_pnl,average_win,average_loss,expectancy,max_drawdown,window,warmup_candles,test_candles,signals
+0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1,250,187,0
+0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,2,250,187,0
+0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,3,250,187,0
+0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,4,250,189,0

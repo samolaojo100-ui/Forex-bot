@@ -1,0 +1,5 @@
+window,window_start,test_start,test_end,warmup_candles,test_candles,signals,trades,total_pnl
+1,0,250,437,250,187,0,0,0.0
+2,187,437,624,250,187,0,0,0.0
+3,374,624,811,250,187,0,0,0.0
+4,561,811,1000,250,189,0,0,0.0

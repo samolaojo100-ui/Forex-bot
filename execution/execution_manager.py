@@ -1,7 +1,7 @@
 """
 TrendCraft AI - Execution Manager
 
-Safe execution validation layer.
+Safe execution validation layer + gated live execution.
 
 Pipeline:
 
@@ -42,21 +42,45 @@ Pipeline:
       |
       v
     DRY-RUN APPROVED
+      |
+      v
+    execute_trade()  <-- separate, opt-in, gated live step
+      |
+      v
+    MT5 order_send() (LIVE)
 
 IMPORTANT:
-    This module NEVER places a live trade.
+    can_execute() NEVER places a live trade.
 
-    mt5.order_send() is intentionally NOT called.
+    mt5.order_send() is intentionally NOT called by can_execute().
 
-    The final MT5 validation stage uses:
+    The final MT5 validation stage inside can_execute() uses:
         mt5.order_check()
 
-    This makes the module suitable for:
+    This makes can_execute() suitable for:
         - signal validation
         - broker validation
         - risk validation
         - demo testing
         - execution-readiness checks
+
+    execute_trade() is the ONLY method in this class that can place a
+    live trade, and it refuses to run unless:
+
+        1. can_execute() already ran for this trade and approved it
+           (checked via trade.mt5_validation.approved), AND
+        2. self.order_send_enabled is True.
+
+    order_send_enabled defaults to False and is NOT flipped by any
+    code path in this file. It must be set explicitly by whatever
+    wires this class up, e.g.:
+
+        manager.order_send_enabled = (
+            os.environ.get("LIVE_TRADING_ENABLED", "false").lower() == "true"
+        )
+
+    This keeps "the bot can analyze/validate signals" and "the bot is
+    allowed to spend real money" as two deliberately separate switches.
 """
 
 from __future__ import annotations
@@ -66,7 +90,7 @@ import math
 from typing import Any, Optional, Tuple
 
 from execution.risk_manager import RiskManager
-from execution.mt5_validator import MT5BrokerValidator
+from execution.mt5_validator import MT5BrokerValidator, MT5OrderResult
 
 
 logger = logging.getLogger(__name__)
@@ -74,11 +98,11 @@ logger = logging.getLogger(__name__)
 
 class ExecutionManager:
     """
-    Coordinates signal, account, risk, broker and MT5 validation.
+    Coordinates signal, account, risk, broker and MT5 validation,
+    plus (opt-in, gated) live execution.
 
-    This class is intentionally DRY-RUN ONLY.
-
-    It does not place trades.
+    can_execute() is DRY-RUN ONLY.
+    execute_trade() is the gated LIVE path.
     """
 
     MIN_EXECUTION_CONFIDENCE = 70.0
@@ -130,8 +154,14 @@ class ExecutionManager:
 
         # Explicit safety flags.
         #
-        # These values intentionally cannot be used to
-        # submit live orders.
+        # dry_run_only documents that can_execute() itself never
+        # submits an order.
+        #
+        # order_send_enabled is the live-trading master switch. It is
+        # False by default and this class never sets it to True on its
+        # own. Whatever constructs ExecutionManager must explicitly
+        # opt in (e.g. from an environment variable that defaults to
+        # "false").
         self.dry_run_only = True
         self.order_send_enabled = False
 
@@ -713,7 +743,7 @@ class ExecutionManager:
                 False,
                 0.0,
                 0.0,
-                               loss_per_lot,
+                loss_per_lot,
                 "Unable to calculate broker loss per lot.",
             )
 
@@ -873,7 +903,7 @@ class ExecutionManager:
         return distance / 0.0001
 
     # ============================================================
-    # MAIN EXECUTION GATE
+    # MAIN EXECUTION GATE  (DRY-RUN ONLY)
     # ============================================================
 
     def can_execute(
@@ -1441,17 +1471,12 @@ class ExecutionManager:
 
         if self.order_send_enabled:
 
-            logger.critical(
-                "SAFETY VIOLATION: order_send_enabled "
-                "was unexpectedly enabled."
-            )
-
-            return (
-                False,
-                (
-                    "Execution blocked because "
-                    "live order sending is disabled."
-                ),
+            logger.info(
+                "order_send_enabled is currently True. "
+                "can_execute() still will not call "
+                "order_send() itself -- only execute_trade() "
+                "does that, and only after this dry-run "
+                "approval."
             )
 
         # --------------------------------------------------------
@@ -1462,9 +1487,178 @@ class ExecutionManager:
             True,
             (
                 "Execution validation approved "
-                "for MT5 dry-run only. "
-                "No live order was submitted."
+                "for MT5 dry-run. "
+                "No live order was submitted by can_execute(). "
+                "Call execute_trade() separately to go live."
             ),
+        )
+
+    # ============================================================
+    # LIVE EXECUTION  (GATED, OPT-IN)
+    # ============================================================
+
+    def execute_trade(
+        self,
+        trade: Any,
+    ) -> Tuple[
+        bool,
+        str,
+        Optional[MT5OrderResult],
+    ]:
+        """
+        Submit a LIVE order for a trade that has already passed
+        can_execute().
+
+        Returns (success, message, order_result).
+
+        HARD GATES:
+
+            1. self.order_send_enabled must be True. This is never
+               set True inside this class -- it must be flipped
+               deliberately by whatever constructs ExecutionManager
+               (e.g. from an environment variable that defaults to
+               "false").
+
+            2. trade.mt5_validation must exist and have
+               approved=True. This is set by can_execute() when it
+               calls dry_run_order_check(). If can_execute() was
+               never run, or it rejected the trade, this refuses.
+
+            3. Daily trade limit is re-checked here too, in case
+               execute_trade() is called some time after
+               can_execute() and other trades have landed in
+               between.
+
+        On success, this calls record_trade() to increment the daily
+        counter -- can_execute() itself never does this, since
+        checking whether a trade *could* execute must not have side
+        effects.
+        """
+
+        if not self.order_send_enabled:
+
+            return (
+                False,
+                (
+                    "Live trading is disabled "
+                    "(order_send_enabled=False). "
+                    "This must be explicitly enabled before any "
+                    "live order can be sent."
+                ),
+                None,
+            )
+
+        if trade is None:
+
+            return (
+                False,
+                "Trade/signal object is None.",
+                None,
+            )
+
+        validation = getattr(
+            trade,
+            "mt5_validation",
+            None,
+        )
+
+        if validation is None:
+
+            return (
+                False,
+                (
+                    "No MT5 validation found on this trade. "
+                    "Run can_execute(trade) first and confirm "
+                    "it returned True before calling "
+                    "execute_trade()."
+                ),
+                None,
+            )
+
+        if not getattr(
+            validation,
+            "approved",
+            False,
+        ):
+
+            return (
+                False,
+                (
+                    "Refusing to execute: the attached MT5 "
+                    "validation was not approved "
+                    f"({getattr(validation, 'reason', 'unknown reason')})."
+                ),
+                None,
+            )
+
+        max_trades = getattr(
+            self.risk_manager,
+            "max_trades_per_day",
+            None,
+        )
+
+        if (
+            max_trades is not None
+            and self.trades_today >= int(
+                max_trades
+            )
+        ):
+
+            return (
+                False,
+                (
+                    "Daily trade limit reached: "
+                    f"{self.trades_today}/"
+                    f"{max_trades}."
+                ),
+                None,
+            )
+
+        try:
+
+            order_result = (
+                self.validator.submit_order(
+                    validation,
+                    confirm_live=True,
+                )
+            )
+
+        except Exception as exc:
+
+            logger.exception(
+                "submit_order() raised an exception."
+            )
+
+            return (
+                False,
+                f"Live order submission failed: {exc}",
+                None,
+            )
+
+        if not order_result.success:
+
+            return (
+                False,
+                order_result.reason,
+                order_result,
+            )
+
+        # Only count it once it actually went through.
+        self.record_trade(trade)
+
+        try:
+
+            trade.order_result = (
+                order_result
+            )
+
+        except Exception:
+            pass
+
+        return (
+            True,
+            order_result.reason,
+            order_result,
         )
 
     # ============================================================
@@ -1476,10 +1670,11 @@ class ExecutionManager:
         trade: Any,
     ) -> None:
         """
-        Record a trade only after the surrounding
-        application confirms that it should count.
+        Record a trade only after the surrounding application
+        confirms that it should count.
 
-        This method does NOT place an order.
+        Called automatically by execute_trade() on a successful
+        live fill. This method itself does NOT place an order.
         """
 
         self.trades_today += 1

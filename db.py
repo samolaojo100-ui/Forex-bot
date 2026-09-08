@@ -5,10 +5,15 @@ Stores:
 
     signals_log
     signal_outcomes
+    automation_settings
+    automated_decisions
+    automated_executions
 
 IMPORTANT:
     Database only.
-    No trading execution.
+    Live order placement itself lives in execution/mt5_validator.py
+    and execution/execution_manager.py — this module only persists
+    settings, counters, and an audit trail.
 """
 
 from __future__ import annotations
@@ -177,6 +182,95 @@ async def init_db():
             idx_signal_outcomes_active_signal
             ON signal_outcomes(signal_id)
             WHERE status = 'ACTIVE'
+            """
+        )
+
+        # --------------------------------------------------------
+        # AUTOMATION SETTINGS
+        #
+        # One row per Telegram chat_id. automation_enabled controls
+        # whether THAT user's signals enter the automated-execution
+        # path. See execution/decision_engine.py for the important
+        # caveat that only the account owner's flag can ever result
+        # in a real mt5.order_send() call, because only one broker
+        # account is connected.
+        # --------------------------------------------------------
+
+        await conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS automation_settings (
+
+                chat_id BIGINT PRIMARY KEY,
+
+                automation_enabled BOOLEAN
+                    NOT NULL DEFAULT FALSE,
+
+                updated_at TIMESTAMPTZ
+                    NOT NULL DEFAULT now()
+            )
+            """
+        )
+
+        # --------------------------------------------------------
+        # AUTOMATED DECISIONS
+        #
+        # Tracks how many automated live-execution attempts a
+        # chat_id has used up on a given calendar date, so the
+        # $10-$50 -> 5/day and >$50 -> 10/day tiers can be enforced
+        # across scheduler restarts and Railway redeploys.
+        # --------------------------------------------------------
+
+        await conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS automated_decisions (
+
+                chat_id BIGINT NOT NULL,
+
+                decision_date DATE
+                    NOT NULL DEFAULT CURRENT_DATE,
+
+                count INTEGER
+                    NOT NULL DEFAULT 0,
+
+                PRIMARY KEY (
+                    chat_id,
+                    decision_date
+                )
+            )
+            """
+        )
+
+        # --------------------------------------------------------
+        # AUTOMATED EXECUTIONS
+        #
+        # Audit trail of every live order attempt, independent of
+        # Telegram message history. Written regardless of success
+        # or failure.
+        # --------------------------------------------------------
+
+        await conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS automated_executions (
+
+                id SERIAL PRIMARY KEY,
+
+                chat_id BIGINT NOT NULL,
+
+                pair TEXT NOT NULL,
+
+                direction TEXT NOT NULL,
+
+                success BOOLEAN NOT NULL,
+
+                reason TEXT,
+
+                ticket BIGINT,
+
+                retcode INTEGER,
+
+                created_at TIMESTAMPTZ
+                    NOT NULL DEFAULT now()
+            )
             """
         )
 
@@ -774,3 +868,219 @@ async def get_history(
         dict(row)
         for row in rows
     ]
+
+
+# ============================================================
+# AUTOMATION SETTINGS
+# ============================================================
+
+async def get_automation_enabled(
+    chat_id: int,
+) -> bool:
+    """
+    Return whether automation is enabled for a given chat_id.
+
+    Defaults to False for any chat_id with no saved row, so
+    automation is opt-in, never opt-out.
+    """
+
+    pool = await get_pool()
+
+    async with pool.acquire() as conn:
+
+        value = await conn.fetchval(
+            """
+            SELECT automation_enabled
+            FROM automation_settings
+            WHERE chat_id = $1
+            """,
+            int(chat_id),
+        )
+
+    return bool(value) if value is not None else False
+
+
+async def set_automation_enabled(
+    chat_id: int,
+    enabled: bool,
+) -> None:
+    """
+    Enable or disable automation for a given chat_id.
+    """
+
+    pool = await get_pool()
+
+    async with pool.acquire() as conn:
+
+        await conn.execute(
+            """
+            INSERT INTO automation_settings (
+                chat_id,
+                automation_enabled,
+                updated_at
+            )
+            VALUES ($1, $2, now())
+            ON CONFLICT (chat_id)
+            DO UPDATE SET
+                automation_enabled = EXCLUDED.automation_enabled,
+                updated_at = now()
+            """,
+            int(chat_id),
+            bool(enabled),
+        )
+
+    logger.info(
+        "Automation %s for chat_id=%s",
+        "ENABLED" if enabled else "DISABLED",
+        chat_id,
+    )
+
+
+# ============================================================
+# AUTOMATED DECISION COUNTER
+# ============================================================
+
+async def get_automated_decision_count_today(
+    chat_id: int,
+) -> int:
+    """
+    Return how many automated live-execution decisions this
+    chat_id has used up today (server date, UTC-based CURRENT_DATE).
+    """
+
+    pool = await get_pool()
+
+    async with pool.acquire() as conn:
+
+        value = await conn.fetchval(
+            """
+            SELECT count
+            FROM automated_decisions
+            WHERE chat_id = $1
+              AND decision_date = CURRENT_DATE
+            """,
+            int(chat_id),
+        )
+
+    return int(value) if value is not None else 0
+
+
+async def increment_automated_decision_count(
+    chat_id: int,
+) -> int:
+    """
+    Increment today's automated-decision counter for chat_id and
+    return the new count.
+    """
+
+    pool = await get_pool()
+
+    async with pool.acquire() as conn:
+
+        new_count = await conn.fetchval(
+            """
+            INSERT INTO automated_decisions (
+                chat_id,
+                decision_date,
+                count
+            )
+            VALUES ($1, CURRENT_DATE, 1)
+            ON CONFLICT (chat_id, decision_date)
+            DO UPDATE SET
+                count = automated_decisions.count + 1
+            RETURNING count
+            """,
+            int(chat_id),
+        )
+
+    return int(new_count)
+
+
+# ============================================================
+# AUTOMATED EXECUTION AUDIT LOG
+# ============================================================
+
+async def save_automated_execution(
+    chat_id: int,
+    pair: str,
+    direction: str,
+    success: bool,
+    reason: str,
+    ticket: int | None = None,
+    retcode: int | None = None,
+) -> None:
+    """
+    Record one live-execution attempt, successful or not.
+
+    This is independent of Telegram message history so the trade
+    history survives even if a message fails to send or is deleted.
+    """
+
+    pool = await get_pool()
+
+    async with pool.acquire() as conn:
+
+        await conn.execute(
+            """
+            INSERT INTO automated_executions (
+                chat_id,
+                pair,
+                direction,
+                success,
+                reason,
+                ticket,
+                retcode
+            )
+            VALUES ($1, $2, $3, $4, $5, $6, $7)
+            """,
+            int(chat_id),
+            str(pair),
+            str(direction),
+            bool(success),
+            str(reason) if reason is not None else None,
+            int(ticket) if ticket else None,
+            int(retcode) if retcode is not None else None,
+        )
+
+    logger.info(
+        "Automated execution logged: chat_id=%s pair=%s success=%s",
+        chat_id,
+        pair,
+        success,
+    )
+
+
+async def get_recent_automated_executions(
+    limit: int = 50,
+) -> list[dict]:
+    """
+    Return the most recent live-execution attempts (successful or
+    not), newest first. Used by the web dashboard's trade log.
+    """
+
+    limit = max(1, min(int(limit), 200))
+
+    pool = await get_pool()
+
+    async with pool.acquire() as conn:
+
+        rows = await conn.fetch(
+            """
+            SELECT
+                id,
+                chat_id,
+                pair,
+                direction,
+                success,
+                reason,
+                ticket,
+                retcode,
+                created_at
+            FROM automated_executions
+            ORDER BY created_at DESC
+            LIMIT $1
+            """,
+            limit,
+        )
+
+    return [dict(row) for row in rows]

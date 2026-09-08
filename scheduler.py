@@ -11,7 +11,7 @@ Pipeline:
         ↓
     IGNORE / WATCH / QUALIFIED
         ↓
-    ExecutionManager
+    ExecutionManager (group/display sizing, using scan balance)
         ↓
     broker validation
         ↓
@@ -24,6 +24,10 @@ Pipeline:
     Telegram delivery
         ↓
     notification marked sent
+        ↓
+    OWNER EXECUTION DECISION  <-- new
+        ↓
+    automated live order  OR  manual Telegram approval prompt
 
 WATCH MONITOR:
 
@@ -46,6 +50,8 @@ WATCH MONITOR:
     persistence
       ↓
     Telegram delivery
+      ↓
+    OWNER EXECUTION DECISION
 
 OUTCOME MONITOR:
 
@@ -57,15 +63,31 @@ OUTCOME MONITOR:
       ↓
     outcome persistence
 
-IMPORTANT SAFETY:
+============================================================
+IMPORTANT SAFETY
+============================================================
 
-    This scheduler is DRY-RUN ONLY.
+The group/display execution validation in this file (via
+validate_signal_for_execution) is DRY-RUN ONLY -- it exists to
+compute sizing shown in the broadcast Telegram message and never
+calls mt5.order_send().
 
-    MT5 order_check() may be called for validation.
+The ONLY path in this file that can result in a real live order is
+the "OWNER EXECUTION DECISION" step at the end of
+qualified_notification_callback, and it only ever acts for
+config.OWNER_CHAT_ID -- see execution/decision_engine.py for why
+only one account can ever be traded live under this architecture.
+That step re-runs can_execute() using the OWNER's own saved balance
+(not the group scan balance) before any live order is even
+considered, since sizing must reflect the account actually being
+risked.
 
-    mt5.order_send() is NOT called.
-
-    No live order is submitted by this scheduler.
+If the owner has automation ON, a live order is placed automatically
+(subject to the 68% global confidence floor and the daily tier
+limit). If automation is OFF, a manual approval prompt with
+Approve/Skip buttons is sent to the owner instead, and nothing is
+executed until they tap Approve.
+============================================================
 """
 
 from __future__ import annotations
@@ -85,6 +107,7 @@ from telegram.ext import Application
 from config import (
     ALL_PAIRS,
     CHAT_IDS,
+    OWNER_CHAT_ID,
 )
 
 from data_fetcher import (
@@ -129,6 +152,14 @@ from signal_engine import (
 
 from execution.execution_manager import (
     ExecutionManager,
+)
+
+from execution.decision_engine import (
+    decide_and_execute,
+)
+
+from pending_approvals import (
+    add_pending_approval,
 )
 
 
@@ -329,6 +360,11 @@ def filter_by_confidence(
 # ============================================================
 
 def _get_scan_balance() -> float:
+    """
+    Balance used for the group/display dry-run sizing shown in the
+    broadcast Telegram message. This is NOT necessarily the account
+    owner's balance -- see _get_owner_balance() for that.
+    """
 
     fallback_balance = 1000.0
 
@@ -370,6 +406,47 @@ def _get_scan_balance() -> float:
         return fallback_balance
 
 
+def _get_owner_balance() -> float | None:
+    """
+    Balance for the account owner specifically. Returns None if the
+    owner has not set one, since we should never guess a balance for
+    sizing a REAL live order.
+    """
+
+    try:
+
+        balance = get_balance(
+            int(OWNER_CHAT_ID)
+        )
+
+    except Exception as exc:
+
+        logger.warning(
+            "Could not load owner balance: %s",
+            exc,
+        )
+
+        return None
+
+    if balance is None:
+
+        return None
+
+    try:
+
+        balance = float(balance)
+
+    except (TypeError, ValueError):
+
+        return None
+
+    if balance <= 0:
+
+        return None
+
+    return balance
+
+
 # ============================================================
 # EXECUTION CONTEXT
 # ============================================================
@@ -385,13 +462,16 @@ def _build_execution_context(
     AccountManager objects wired into scheduler.py.
 
     Therefore this creates lightweight validation objects
-    using the existing scheduler balance.
+    using the given balance.
 
     IMPORTANT:
 
-        This context does NOT enable live trading.
-
-        ExecutionManager remains dry-run only.
+        Building this context does NOT by itself enable live
+        trading. ExecutionManager.can_execute() remains dry-run
+        only regardless of which balance is used here. Only
+        execution/decision_engine.py ever flips
+        ExecutionManager.order_send_enabled and calls
+        execute_trade().
     """
 
     safe_balance = float(
@@ -426,7 +506,7 @@ def _build_execution_context(
 
 
 # ============================================================
-# EXECUTION VALIDATION
+# EXECUTION VALIDATION  (GROUP / DISPLAY SIZING)
 # ============================================================
 
 async def validate_signal_for_execution(
@@ -434,7 +514,8 @@ async def validate_signal_for_execution(
     balance: float,
 ) -> tuple[bool, str]:
     """
-    Send a QUALIFIED signal through ExecutionManager.
+    Send a QUALIFIED signal through ExecutionManager using the group
+    scan balance, for display/logging purposes.
 
     This performs:
 
@@ -446,7 +527,9 @@ async def validate_signal_for_execution(
         broker volume normalization
         MT5 order_check()
 
-    It does NOT submit an order.
+    It does NOT submit an order. The owner-specific, potentially
+    live-executing pass happens separately in
+    qualified_notification_callback via prepare_owner_execution().
     """
 
     if signal is None:
@@ -608,6 +691,225 @@ async def validate_signal_for_execution(
             False,
             f"Execution validation failed: {exc}",
         )
+
+
+# ============================================================
+# OWNER EXECUTION PREPARATION
+# ============================================================
+
+async def prepare_owner_execution(
+    signal: Any,
+) -> tuple[bool, str, ExecutionManager | None, float | None]:
+    """
+    Re-run can_execute() for `signal` using the OWNER's own saved
+    balance, so any resulting live order is sized against the
+    account that will actually be risked.
+
+    This intentionally OVERWRITES signal.mt5_validation /
+    signal.safe_lot_size (previously set by
+    validate_signal_for_execution using the group scan balance) with
+    owner-balance-based values, since those are the values that must
+    match if a live order is about to be placed.
+
+    Returns (approved, message, manager, owner_balance). manager is
+    None if the owner has no balance set or validation raised.
+    """
+
+    owner_balance = _get_owner_balance()
+
+    if owner_balance is None:
+
+        return (
+            False,
+            (
+                "Account owner has not set a trading balance "
+                "(/setbalance). Skipping live-execution "
+                "consideration for this signal."
+            ),
+            None,
+            None,
+        )
+
+    profile, account = _build_execution_context(
+        owner_balance
+    )
+
+    manager = ExecutionManager(
+        profile=profile,
+        account=account,
+    )
+
+    try:
+
+        approved, message = manager.can_execute(
+            signal
+        )
+
+    except Exception as exc:
+
+        logger.exception(
+            "Owner execution validation failed for %s: %s",
+            getattr(signal, "pair", "?"),
+            exc,
+        )
+
+        return (
+            False,
+            f"Owner execution validation failed: {exc}",
+            None,
+            owner_balance,
+        )
+
+    return approved, message, manager, owner_balance
+
+
+# ============================================================
+# OWNER EXECUTION DECISION
+# ============================================================
+
+async def run_owner_execution_decision(
+    app: Application,
+    signal: Any,
+) -> None:
+    """
+    After a QUALIFIED signal has been validated and delivered, decide
+    whether the account owner's own trade should go live -- either
+    automatically (if their automation is ON and every gate passes)
+    or via a manual Telegram approval prompt (if automation is OFF).
+
+    This function never raises -- a failure here must not break
+    signal delivery, which has already completed by the time this
+    runs. All failures are logged and, where useful, reported to the
+    owner via Telegram.
+    """
+
+    pair = getattr(signal, "pair", getattr(signal, "symbol", "?"))
+
+    try:
+
+        owner_approved, owner_message, owner_manager, owner_balance = (
+            await prepare_owner_execution(signal)
+        )
+
+        if not owner_approved or owner_manager is None:
+
+            logger.info(
+                "Owner execution not prepared for %s: %s",
+                pair,
+                owner_message,
+            )
+
+            return
+
+        decision = await decide_and_execute(
+            signal,
+            int(OWNER_CHAT_ID),
+            owner_balance,
+            owner_manager,
+        )
+
+        logger.info(
+            "Owner execution decision for %s: %s | %s",
+            pair,
+            decision.outcome,
+            decision.reason,
+        )
+
+        if decision.outcome == "AUTOMATION_DISABLED":
+
+            # Deferred import: handlers.py imports _build_execution_context
+            # from this module inside its own callback function (not at
+            # module load time), so importing handlers here at call time
+            # is safe and avoids a circular import at startup.
+            from handlers import build_approval_keyboard
+
+            token = add_pending_approval(
+                signal,
+                int(OWNER_CHAT_ID),
+                owner_balance,
+            )
+
+            confidence = float(getattr(signal, "confidence", 0.0) or 0.0)
+            direction = getattr(signal, "direction", "?")
+            lot_size = getattr(signal, "safe_lot_size", "?")
+
+            await app.bot.send_message(
+                chat_id=OWNER_CHAT_ID,
+                text=(
+                    f"🟡 *Manual Approval Needed*\n\n"
+                    f"Pair: `{pair}`\n"
+                    f"Direction: `{direction}`\n"
+                    f"Confidence: `{confidence:.1f}%`\n"
+                    f"Lot size: `{lot_size}`\n"
+                    f"Balance: `${owner_balance:,.2f}`\n\n"
+                    f"Automation is OFF. Approve to place this live, "
+                    f"or Skip to pass on it."
+                ),
+                reply_markup=build_approval_keyboard(token),
+                parse_mode=ParseMode.MARKDOWN,
+            )
+
+        elif decision.outcome == "EXECUTED":
+
+            ticket = (
+                getattr(decision.order_result, "ticket", None)
+                if decision.order_result
+                else None
+            )
+
+            await app.bot.send_message(
+                chat_id=OWNER_CHAT_ID,
+                text=(
+                    f"✅ *Live order executed automatically*\n\n"
+                    f"Pair: `{pair}`\n"
+                    f"Ticket: `{ticket}`\n"
+                    f"{decision.reason}"
+                ),
+                parse_mode=ParseMode.MARKDOWN,
+            )
+
+        elif decision.outcome == "EXECUTION_FAILED":
+
+            await app.bot.send_message(
+                chat_id=OWNER_CHAT_ID,
+                text=(
+                    f"⚠️ *Live execution attempt failed*\n\n"
+                    f"Pair: `{pair}`\n"
+                    f"{decision.reason}"
+                ),
+                parse_mode=ParseMode.MARKDOWN,
+            )
+
+        # NOT_OWNER should never occur here since we pass
+        # OWNER_CHAT_ID explicitly, but is handled defensively.
+        # BELOW_MIN_CONFIDENCE / NOT_ELIGIBLE / DAILY_LIMIT_REACHED
+        # are expected, routine outcomes -- logged above, no need to
+        # message the owner for each one individually.
+
+    except Exception as exc:
+
+        logger.exception(
+            "run_owner_execution_decision failed for %s: %s",
+            pair,
+            exc,
+        )
+
+        try:
+
+            await app.bot.send_message(
+                chat_id=OWNER_CHAT_ID,
+                text=(
+                    f"⚠️ Execution decision step crashed for "
+                    f"`{pair}`: `{exc}`"
+                ),
+                parse_mode=ParseMode.MARKDOWN,
+            )
+
+        except Exception:
+
+            logger.exception(
+                "Could not notify owner of execution-decision crash."
+            )
 
 
 # ============================================================
@@ -840,19 +1142,22 @@ async def qualified_notification_callback(
     balance: float | None = None,
 ) -> bool:
     """
-    Validate, persist and deliver a newly QUALIFIED signal.
+    Validate, persist and deliver a newly QUALIFIED signal, then
+    run the owner-specific execution decision.
 
     ORDER:
 
-        1. ExecutionManager validation
+        1. ExecutionManager validation (group/display sizing)
         2. MT5 order_check()
         3. Save signal
         4. Create outcome tracking
         5. Telegram private
         6. Telegram group
         7. Caller marks notification sent
+        8. Owner execution decision (automated or manual-approval)
 
-    No live order is submitted.
+    Only step 8 can ever result in mt5.order_send() being called,
+    and only for config.OWNER_CHAT_ID.
     """
 
     if signal is None:
@@ -924,7 +1229,7 @@ async def qualified_notification_callback(
     )
 
     # --------------------------------------------------------
-    # EXECUTION MANAGER
+    # EXECUTION MANAGER (GROUP / DISPLAY SIZING)
     # --------------------------------------------------------
 
     execution_approved, execution_message = (
@@ -1030,6 +1335,18 @@ async def qualified_notification_callback(
     logger.info(
         "QUALIFIED notification delivery completed: %s",
         pair,
+    )
+
+    # --------------------------------------------------------
+    # OWNER EXECUTION DECISION
+    #
+    # Runs after delivery so a problem here never blocks the
+    # informational broadcast that just succeeded above.
+    # --------------------------------------------------------
+
+    await run_owner_execution_decision(
+        app,
+        signal,
     )
 
     return True
@@ -1452,7 +1769,9 @@ async def start_scheduler(
     )
 
     logger.info(
-        "MT5 order_send(): DISABLED."
+        "Owner execution decision: enabled "
+        "(automated if owner automation ON, "
+        "manual-approval prompt if OFF)."
     )
 
     logger.info(

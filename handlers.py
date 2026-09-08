@@ -1,5 +1,5 @@
 import logging
-from telegram import Update
+from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import (
     ContextTypes, ConversationHandler,
     CommandHandler, MessageHandler, filters,
@@ -22,6 +22,11 @@ from user_settings import (
 from config import ALL_PAIRS, CRYPTO_PAIRS, OWNER_USERNAME, OWNER_CHAT_ID
 from news_filter import get_upcoming_events
 from stocks_engine import fetch_stock_pairs, STOCK_PAIRS
+
+from db import get_automation_enabled, set_automation_enabled
+from pending_approvals import get_pending_approval, remove_pending_approval
+from execution.execution_manager import ExecutionManager
+from execution.decision_engine import execute_manual_approval, get_daily_limit
 
 logger  = logging.getLogger(__name__)
 ASK_BAL = 1
@@ -75,6 +80,7 @@ async def start(update, context):
         "/crypto — crypto only (24/7)\n"
         "/stocks — US stocks scan (weekdays)\n"
         "/setbalance — set your trading balance\n"
+        "/automation — view/set automated execution (on/off)\n"
         "/status — session info + upcoming news\n"
         "/help — how to use this bot\n\n"
         "✅ 8 indicators · 4 timeframes\n"
@@ -361,6 +367,7 @@ async def help_command(update, context):
         "• /crypto — crypto only (24/7)\n"
         "• /stocks — US stocks scan (weekdays)\n"
         "• /setbalance — set your balance\n"
+        "• /automation — view/set automated execution\n"
         "• /status — current session + news\n\n"
         "*Signal includes:*\n"
         "✅ Direction + Confidence %\n"
@@ -391,4 +398,237 @@ async def status_command(update, context):
     await update.message.reply_text(
         format_status(session_name, is_active, minutes_to_next_scan(), bal_text, upcoming),
         parse_mode=ParseMode.MARKDOWN,
+    )
+
+
+# ============================================================
+# AUTOMATION SETTINGS
+#
+# Any authorized user can view/set their OWN automation_enabled
+# flag with this command. Note that only the account owner's flag
+# (config.OWNER_CHAT_ID) has any effect on real order placement --
+# see execution/decision_engine.py for why. For everyone else this
+# only affects what's shown in their own signal messages, since
+# there is a single shared MT5 account under this architecture.
+# ============================================================
+
+async def automation_command(update, context):
+    if not await require_authorized(update):
+        return
+
+    chat_id = update.effective_chat.id
+    args = context.args
+    is_owner = str(chat_id) == str(OWNER_CHAT_ID)
+
+    if not args:
+        try:
+            enabled = await get_automation_enabled(chat_id)
+        except Exception as e:
+            logger.error(f"automation_command read error: {e}", exc_info=True)
+            await update.message.reply_text(
+                "❌ Could not read automation setting.",
+                parse_mode=ParseMode.MARKDOWN,
+            )
+            return
+
+        status_line = "🟢 *ON*" if enabled else "🔴 *OFF*"
+
+        owner_note = ""
+        if not is_owner:
+            owner_note = (
+                "\n\n_Note: only the account owner's automation "
+                "setting can place real live trades. For other "
+                "users this only affects how signals are labeled "
+                "in your messages._"
+            )
+
+        await update.message.reply_text(
+            f"⚙️ *Automation Status:* {status_line}\n\n"
+            f"Use `/automation on` or `/automation off` to change it."
+            f"{owner_note}",
+            parse_mode=ParseMode.MARKDOWN,
+        )
+        return
+
+    choice = args[0].strip().lower()
+
+    if choice not in ("on", "off"):
+        await update.message.reply_text(
+            "❌ Usage: `/automation on` or `/automation off`",
+            parse_mode=ParseMode.MARKDOWN,
+        )
+        return
+
+    enabled = choice == "on"
+
+    try:
+        await set_automation_enabled(chat_id, enabled)
+    except Exception as e:
+        logger.error(f"automation_command write error: {e}", exc_info=True)
+        await update.message.reply_text(
+            "❌ Could not update automation setting.",
+            parse_mode=ParseMode.MARKDOWN,
+        )
+        return
+
+    status_line = "🟢 *ON*" if enabled else "🔴 *OFF*"
+
+    if is_owner and enabled:
+        balance = get_balance(chat_id) or 0.0
+        limit = get_daily_limit(balance)
+
+        if limit <= 0:
+            await update.message.reply_text(
+                f"⚙️ Automation is now {status_line}.\n\n"
+                f"⚠️ Your balance (${balance:,.2f}) is below the $10 "
+                "minimum for automated execution, so no live trades "
+                "will be placed until it's higher.",
+                parse_mode=ParseMode.MARKDOWN,
+            )
+            return
+
+        await update.message.reply_text(
+            f"⚙️ Automation is now {status_line}.\n\n"
+            f"✅ Live trades may now be placed automatically for "
+            f"QUALIFIED signals ≥68% confidence, up to *{limit}* per "
+            f"day at your current balance tier (${balance:,.2f}).",
+            parse_mode=ParseMode.MARKDOWN,
+        )
+        return
+
+    owner_note = ""
+    if not is_owner:
+        owner_note = (
+            "\n\n_Note: only the account owner's automation setting "
+            "can place real live trades._"
+        )
+
+    await update.message.reply_text(
+        f"⚙️ Automation is now {status_line}.{owner_note}",
+        parse_mode=ParseMode.MARKDOWN,
+    )
+
+
+# ============================================================
+# MANUAL APPROVAL BUTTON
+#
+# Handles taps on the inline "Approve" / "Skip" buttons attached to
+# a signal message when automation is OFF for the owner. See
+# scheduler.py for where these buttons get sent, and
+# pending_approvals.py for the token store.
+# ============================================================
+
+async def execution_approval_callback(update, context):
+    query = update.callback_query
+
+    await query.answer()
+
+    data = query.data or ""
+
+    if ":" not in data:
+        return
+
+    action, token = data.split(":", 1)
+
+    entry = get_pending_approval(token)
+
+    if entry is None:
+        await query.edit_message_text(
+            "⌛ This approval request has expired or was already handled.",
+            parse_mode=ParseMode.MARKDOWN,
+        )
+        return
+
+    requester_id = update.effective_user.id if update.effective_user else None
+
+    if requester_id is None or str(requester_id) != str(OWNER_CHAT_ID):
+        await query.answer(
+            "Only the account owner can approve live trades.",
+            show_alert=True,
+        )
+        return
+
+    chat_id = entry["chat_id"]
+    trade = entry["trade"]
+    balance = entry["balance"]
+
+    if action == "exec_reject":
+        remove_pending_approval(token)
+
+        pair = getattr(trade, "pair", getattr(trade, "symbol", "?"))
+
+        await query.edit_message_text(
+            f"⏭️ Skipped — no live order was placed for {pair}.",
+            parse_mode=ParseMode.MARKDOWN,
+        )
+        return
+
+    if action == "exec_approve":
+        try:
+            from scheduler import _build_execution_context
+
+            profile, account = _build_execution_context(balance)
+            manager = ExecutionManager(profile=profile, account=account)
+
+            decision = await execute_manual_approval(
+                trade,
+                chat_id,
+                manager,
+            )
+
+        except Exception as e:
+            logger.exception("Manual approval execution failed: %s", e)
+            remove_pending_approval(token)
+            await query.edit_message_text(
+                f"❌ Execution failed: `{e}`",
+                parse_mode=ParseMode.MARKDOWN,
+            )
+            return
+
+        remove_pending_approval(token)
+
+        pair = getattr(trade, "pair", getattr(trade, "symbol", "?"))
+
+        if decision.outcome == "EXECUTED":
+            ticket = (
+                getattr(decision.order_result, "ticket", None)
+                if decision.order_result
+                else None
+            )
+            await query.edit_message_text(
+                f"✅ *Live order placed for {pair}.*\n\n"
+                f"Ticket: `{ticket}`\n"
+                f"{decision.reason}",
+                parse_mode=ParseMode.MARKDOWN,
+            )
+        else:
+            await query.edit_message_text(
+                f"❌ *Execution not completed for {pair}.*\n\n"
+                f"{decision.reason}",
+                parse_mode=ParseMode.MARKDOWN,
+            )
+        return
+
+
+# ============================================================
+# APPROVAL KEYBOARD BUILDER
+#
+# Used by scheduler.py when sending a trade to the owner for
+# manual approval.
+# ============================================================
+
+def build_approval_keyboard(token: str) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(
+        [
+            [
+                InlineKeyboardButton(
+                    "✅ Execute Live",
+                    callback_data=f"exec_approve:{token}",
+                ),
+                InlineKeyboardButton(
+                    "❌ Skip",
+                    callback_data=f"exec_reject:{token}",
+                ),
+            ]
+        ]
     )

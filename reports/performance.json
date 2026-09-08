@@ -1,0 +1,10 @@
+{
+    "trades": 5,
+    "win_rate": 20.0,
+    "profit_factor": 0.92,
+    "total_pnl": -13.16,
+    "average_win": 143.42,
+    "average_loss": -39.15,
+    "expectancy": -2.63,
+    "max_drawdown": -85.13
+}

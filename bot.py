@@ -1,6 +1,6 @@
 import logging
 
-from telegram.ext import Application, CommandHandler
+from telegram.ext import Application, CommandHandler, CallbackQueryHandler
 
 from config import TELEGRAM_BOT_TOKEN
 from handlers import (
@@ -13,6 +13,8 @@ from handlers import (
     build_setbalance_handler,
     approve_command,
     debug_command,
+    automation_command,
+    execution_approval_callback,
 )
 from scheduler import start_scheduler
 from db import init_db
@@ -126,7 +128,25 @@ def main():
     )
 
     app.add_handler(
+        CommandHandler(
+            "automation",
+            automation_command,
+        )
+    )
+
+    app.add_handler(
         build_setbalance_handler()
+    )
+
+    # ------------------------------------------------------------------------
+    # CALLBACK QUERY HANDLERS (inline buttons)
+    # ------------------------------------------------------------------------
+
+    app.add_handler(
+        CallbackQueryHandler(
+            execution_approval_callback,
+            pattern=r"^exec_(approve|reject):",
+        )
     )
 
     logger.info(

@@ -214,3 +214,5 @@ playwright-report/
 *.dmp
 # Local market-data cache
 .market_cache/
+.vercel
+.env*
